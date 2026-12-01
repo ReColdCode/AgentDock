@@ -1,0 +1,17 @@
+# IDE
+.idea/
+*.iml
+
+# 构建产物
+target/
+node_modules/
+dist/
+
+# 日志
+logs/
+*.log
+
+# 本地环境与密钥
+.claude/
+*.local.yaml
+.env
