@@ -15,7 +15,7 @@
 - 服务器（192.168.6.97）一切写操作仅限 `~/txh_dev/agentdock/` 内；**绝不触碰/改动/清理他人容器、卷、端口**；所有服务器命令经 `python C:\Users\97653\.ssh\sshx.py '<命令>'`（PowerShell 单引号包裹，命令内避免 `$` 转义问题）。
 - 端口分配（已核实未被占用）：MySQL **13306**、Redis **6380**、RabbitMQ **5672**/**15672**、Nacos **8848**/**9848**、Seata **8091**/**7091**、Langfuse Web **13000**、hm-gateway **15280**（原 8080 被占）、item-service **18083**（原 8083 被占）；其余服务端口不变（8081/8082/8085/8086）。
 - 容器命名 `agentdock-*`，compose 项目名 `agentdock-*`，每个容器设 mem_limit。
-- 不改 Java 包名/不重组目录/不删 hm-service；MySQL root 密码 `agentdock123`（测试数据，无敏感性）；RabbitMQ `hmall/123`、vhost `/hmall`。
+- 不改 Java 包名/不重组目录/不删 hm-service；MySQL root 密码 `<MYSQL_PASSWORD>`（测试数据，无敏感性）；RabbitMQ `hmall/123`、vhost `/hmall`。
 - 密钥不入 git：`platform/.env` 已被根 `.gitignore` 的 `.env` 规则覆盖，提交前用 `git status` 复核。
 - 提交信息末尾加 `Co-Authored-By: Claude Code <noreply@anthropic.com>`。
 - Python 统一 venv：`platform/.venv`；测试框架 pytest。
@@ -103,7 +103,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 - Create: `deploy/middleware/mysql-init/02-seed.sql`
 
 **Interfaces:**
-- Produces: 服务器 `~/txh_dev/agentdock/middleware/` 下运行的 5 个容器；`hm-item` 库含 `item` 表与种子数据（Task 3 冒烟、Task 4 工具数据源依赖）；MySQL root 密码 `agentdock123`（Task 3 的 shared-jdbc 配置依赖）。
+- Produces: 服务器 `~/txh_dev/agentdock/middleware/` 下运行的 5 个容器；`hm-item` 库含 `item` 表与种子数据（Task 3 冒烟、Task 4 工具数据源依赖）；MySQL root 密码 `<MYSQL_PASSWORD>`（Task 3 的 shared-jdbc 配置依赖）。
 
 - [ ] **Step 1: 编写 docker-compose.yml**
 
@@ -116,7 +116,7 @@ services:
     restart: unless-stopped
     mem_limit: 2g
     environment:
-      MYSQL_ROOT_PASSWORD: agentdock123
+      MYSQL_ROOT_PASSWORD: <MYSQL_PASSWORD>
       TZ: Asia/Shanghai
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
     ports: ["13306:3306"]
@@ -286,7 +286,7 @@ python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/middleware && docker 
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'docker ps --filter name=agentdock --format "{{.Names}}: {{.Status}}"'
-python C:\Users\97653\.ssh\sshx.py 'sleep 30; docker exec agentdock-mysql mysql -uroot -pagentdock123 -e "SELECT COUNT(*) AS items FROM `hm-item`.item" 2>/dev/null; curl -s -o /dev/null -w "nacos:%{http_code}\n" http://127.0.0.1:8848/nacos/'
+python C:\Users\97653\.ssh\sshx.py 'sleep 30; docker exec agentdock-mysql mysql -uroot -p<MYSQL_PASSWORD> -e "SELECT COUNT(*) AS items FROM `hm-item`.item" 2>/dev/null; curl -s -o /dev/null -w "nacos:%{http_code}\n" http://127.0.0.1:8848/nacos/'
 ```
 
 预期：5 容器 Up；items=12；nacos:200。（注意 PowerShell 下命令内反引号需照原样传递，若转义报错把 SQL 查询改为 `SELECT COUNT(*) FROM hm-item.item` 去掉反引号。）
@@ -329,7 +329,7 @@ pub shared-jdbc.yaml 'spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://192.168.6.97:13306/${hm.db.database}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: root
-    password: agentdock123
+    password: <MYSQL_PASSWORD>
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2'
