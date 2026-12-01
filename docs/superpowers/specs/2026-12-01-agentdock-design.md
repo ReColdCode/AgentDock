@@ -90,7 +90,9 @@
 | 评测/可观测 | Langfuse 自托管（MIT） | 熟手；无限量；数据自主；支撑长周期回归对比 | 领域 grader 与门禁流水线 |
 | 压测 | Locust（Python） | SSE 原生支持，脚本即代码 | 场景脚本 + 报告 |
 
-**否决记录**：整体采用 Coze Studio / Dify（部署开源软件 ≠ 自研，与烂大街商城同性质；仅作架构参考书读）；LangSmith（免费 5k traces/月 + 14 天保留撑不过一次压测，数据出境，闭源不能自托管，与实习经历断裂）；Spring AI（用户技术主线为 Python）。
+**否决记录**：整体采用 Coze Studio / Dify（部署开源软件 ≠ 自研，与烂大街商城同性质；仅作架构参考书读）；LangSmith（免费 5k traces/月 + 14 天保留撑不过一次压测，数据出境，闭源不能自托管，与实习经历断裂）；Spring AI（用户技术主线为 Python）；Bifrost（Go、K8s 极致性能取向，与 Python 技术栈不匹配，作为网关选型对比项保留在叙事中）。
+
+**时效性复查（2026-12-01 第二轮调研）**：① Coze 专业版 2026-05-30 停服、企业版 2026-11-30 停售——"否决采用 Coze"被事实验证，且成为面试弹药（低代码 Agent 平台被大模型能力抹平，代码优先的 Agent 工程才抗周期）；② LangChain/LangGraph v1.x 仍为业界主流（月安装 6650 万，AutoGen 进入维护模式），选型维持；③ LiteLLM 仍是 Python 阵营 LLM 网关首选（生态最广 100+ 供应商），性能派新贵 Bifrost 为 Go/K8s 取向，不匹配本 Python 栈；④ Langfuse 仍 MIT 可自托管（2026-01 归属 ClickHouse 公司），v4 已发布，本项目从零部署最新官方 compose，无迁移负担；⑤ 经查 2026 年活跃开源"Agent 平台"（Dify/n8n/Langflow/CrewAI/OpenHands/AutoGPT Platform）中不存在可整套套用的"通用多租户 Agent 运行中台"开源模板——确认"拼装成熟组件 + 自研集成层"路线与项目空窗价值。架构阅读清单：AutoGPT Platform（平台化形态最接近）、Dify（服务器上现成）、OpenHands（与 ColdCodeAgent 呼应）。
 
 ---
 
