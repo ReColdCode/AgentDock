@@ -68,6 +68,11 @@ services:
       SEATA_PORT: "8091"
       STORE_MODE: file
       TZ: Asia/Shanghai
+      # 容器 mem_limit 必须配套 JVM 堆限制，否则默认堆超出限额被 cgroup 杀（137）
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:MaxDirectMemorySize=128m -XX:MaxMetaspaceSize=192m"
+      # JAVA_TOOL_OPTIONS 由 JVM 规范层直接读取，不依赖镜像脚本是否消费 JAVA_OPTS
+      # （镜像为 Java 8u342，对 cgroup v2 识别有缺陷，会把宿主机内存当容器限额）
+      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m -XX:MaxDirectMemorySize=128m -XX:MaxMetaspaceSize=192m"
     ports:
       - "8091:8091"
       - "7091:7091"
