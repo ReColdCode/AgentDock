@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentDock 控制台原型 v2</title>
+<style>
+/* 视觉规格复刻自 pen-agent 控制台（浅色单主题，刻意不做多主题）：
+   浅灰底 #F5F6F8 / 白卡片 / 蓝 #2563EB 主色 / 橙 #D97706 警示 / 绿状态点
+   布局：左 250px 侧边栏（分组导航）+ 顶栏（面包屑/Ctrl K/主按钮）+ 内容区 */
+:root {
+  --bg: #F5F6F8; --surface: #FFFFFF; --line: #E5E7EB; --line2: #F3F4F6;
+  --fg: #1F2937; --muted: #6B7280; --faint: #9CA3AF;
+  --blue: #2563EB; --blue-weak: #EFF4FE; --orange: #D97706; --orange-weak: #FEF6EC;
+  --orange-deep: #B45309; --green: #16A34A;
+  --radius: 12px; --radius-s: 8px;
+  --shadow: 0 1px 2px rgba(0,0,0,0.04);
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "JetBrains Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.6;
+  display: flex; overflow: hidden;
+}
+button { font-family: inherit; cursor: pointer; font-size: 13px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .snav-item:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 1px; }
+.mono { font-family: var(--mono); }
+
+/* ───── 侧边栏（250px，复刻规格）───── */
+.sidebar {
+  width: 250px; flex: none; background: var(--bg); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 16px 12px; gap: 4px; overflow-y: auto;
+}
+.brand { display: flex; gap: 10px; align-items: center; padding: 4px 8px 14px; }
+.brand .logo {
+  width: 34px; height: 34px; border-radius: 9px; background: var(--blue); color: #fff;
+  display: grid; place-items: center; flex: none;
+}
+.brand b { font-size: 15px; color: var(--blue); display: block; line-height: 1.3; }
+.brand small { font-size: 11px; color: var(--muted); }
+.navgroup { font-size: 11px; color: var(--faint); padding: 10px 10px 4px; }
+.snav-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  border: 0; background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 500;
+  padding: 8px 10px; border-radius: 8px; position: relative;
+}
+.snav-item:hover { background: var(--line2); }
+.snav-item.on {
+  background: var(--surface); color: var(--blue); font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.snav-item.on::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 3px; background: var(--blue);
+}
+.snav-item .ico { width: 17px; text-align: center; flex: none; font-size: 14px; }
+.snav-item .badge {
+  margin-left: auto; background: var(--blue); color: #fff; font-size: 11px; font-weight: 600;
+  border-radius: 6px; padding: 0 6px; line-height: 17px;
+}
+.snav-item .stg { margin-left: auto; font-size: 11px; color: var(--faint); font-weight: 400; }
+.sidefoot { margin-top: auto; padding: 10px 10px 2px; border-top: 1px solid var(--line); }
+.sidefoot .live { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.sidefoot .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.sidefoot .ver { font-size: 11px; color: var(--faint); margin-top: 3px; }
+
+/* ───── 主区 ───── */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.topbar {
+  height: 56px; flex: none; background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 14px; padding: 0 20px;
+}
+.crumb { font-size: 13px; color: var(--faint); }
+.crumb b { color: var(--fg); font-weight: 600; }
+.topbar .sp { flex: 1; }
+.search {
+  display: flex; align-items: center; gap: 8px; border: 1px solid var(--line);
+  border-radius: var(--radius-s); padding: 5px 10px; color: var(--faint); font-size: 12.5px;
+  background: var(--surface); min-width: 0;
+}
+.search .kbd {
+  border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: 11px;
+  color: var(--muted); background: var(--bg); font-family: var(--mono);
+}
+.btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  border-radius: var(--radius-s); padding: 6px 14px; font-weight: 500;
+}
+.btn:hover { border-color: var(--blue); color: var(--blue); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.btn.primary:hover { opacity: .92; color: #fff; }
+.btn.ghost-orange {
+  background: var(--orange-weak); border: 1px solid #F2D9B4; color: var(--orange-deep);
+}
+.content { flex: 1; overflow-y: auto; padding: 22px 24px 40px; }
+
+/* ───── 页头（复刻：标题+描述+右主按钮）───── */
+.page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.page-head h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.page-head .desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.page-head .sp { flex: 1; }
+.banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: var(--orange-weak); border: 1px solid #F2D9B4; border-radius: var(--radius-s);
+  padding: 9px 14px; font-size: 12.5px; color: var(--orange-deep); margin-bottom: 16px;
+}
+.banner .sp { flex: 1; }
+.section-head { display: flex; align-items: baseline; gap: 12px; margin: 4px 0 12px; flex-wrap: wrap; }
+.section-head h2 { font-size: 16px; font-weight: 600; }
+.section-head .note { margin-left: auto; font-size: 11.5px; color: var(--faint); }
+
+/* ───── 智能体卡片网格（复刻规格：3列/gap16/内边距16 20）───── */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.acard {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px 20px; display: flex; flex-direction: column;
+}
+.acard-head { display: flex; align-items: flex-start; gap: 12px; }
+.icon-box {
+  width: 40px; height: 40px; border-radius: var(--radius-s); background: var(--line2);
+  display: grid; place-items: center; font-size: 19px; flex: none;
+}
+.acard-name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+.sdot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+.acard-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.acard-meta .warn-c { color: var(--orange-deep); }
+.acard-desc { font-size: 13px; color: var(--muted); margin: 10px 0; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { font-size: 11px; background: var(--line2); color: var(--muted); border-radius: 4px; padding: 2px 8px; }
+.acard-foot {
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; font-size: 11px; color: var(--faint);
+}
+.acard-foot .link { margin-left: auto; color: var(--blue); cursor: pointer; font-weight: 500; }
+.acard-foot .link:hover { text-decoration: underline; }
+.editbtn {
+  margin-left: auto; border: 0; background: transparent; color: var(--faint);
+  font-size: 14px; padding: 4px 6px; border-radius: 6px;
+}
+.editbtn:hover { background: var(--line2); color: var(--fg); }
+.acard.newcard {
+  border-style: dashed; box-shadow: none; align-items: center; justify-content: center;
+  color: var(--blue); font-weight: 600; min-height: 170px; cursor: pointer; gap: 8px;
+}
+.acard.newcard:hover { border-color: var(--blue); }
+
+/* ───── 抽屉编辑器（复刻 a-drawer）───── */
+.mask {
+  position: fixed; inset: 0; background: rgba(17,24,39,.4); z-index: 30;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.mask.show { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: -660px; width: min(660px, 96vw); height: 100%; z-index: 31;
+  background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.08);
+  display: flex; flex-direction: column; transition: right .22s ease;
+}
+.drawer.show { right: 0; }
+.drawer-head {
+  padding: 16px 20px 0; border-bottom: 1px solid var(--line);
+}
+.drawer-head .row { display: flex; align-items: center; gap: 10px; }
+.drawer-head h3 { font-size: 16px; font-weight: 600; }
+.drawer-head .sub { font-size: 11.5px; color: var(--muted); margin: 2px 0 10px; }
+.dtabs { display: flex; gap: 2px; }
+.dtab {
+  border: 0; background: transparent; color: var(--muted); padding: 9px 14px;
+  border-bottom: 2px solid transparent; font-weight: 500;
+}
+.dtab.on { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 18px 20px; }
+.dpane { display: none; }
+.dpane.on { display: block; }
+.field { margin-bottom: 15px; min-width: 0; }
+.field > label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+.field .val {
+  border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg);
+  padding: 8px 12px; font-size: 13px;
+}
+.field textarea {
+  width: 100%; min-height: 170px; resize: vertical; border: 1px solid var(--line);
+  border-radius: var(--radius-s); background: var(--bg); color: var(--fg);
+  font-family: var(--mono); font-size: 12.5px; line-height: 1.75; padding: 12px;
+}
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+@media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+.drawer-foot {
+  border-top: 1px solid var(--line); padding: 12px 20px; display: flex; align-items: center;
+  gap: 10px; background: var(--surface);
+}
+.drawer-foot .hint { font-size: 12px; color: var(--muted); }
+.drawer-foot .sp { flex: 1; }
+.btn.danger { color: #DC2626; border-color: #F3C7C7; }
+.btn.danger:hover { border-color: #DC2626; color: #DC2626; }
+
+/* 工具矩阵 */
+.mwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
+table.mtx { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 13px; background: var(--surface); }
+.mtx th, .mtx td { text-align: left; padding: 9px 13px; border-bottom: 1px solid var(--line); }
+.mtx th { font-size: 11.5px; color: var(--muted); background: var(--bg); font-weight: 600; }
+.mtx tr:last-child td { border-bottom: 0; }
+.mtx td.tn { font-family: var(--mono); font-size: 12.5px; }
+.chip { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1.5px 8px; }
+.chip.ro { color: var(--green); background: #E8F6EE; }
+.chip.wr { color: #DC2626; background: #FBEAEA; }
+.tgl {
+  border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 700;
+  padding: 2px 13px; background: var(--surface); color: var(--faint);
+}
+.tgl.on { background: var(--blue-weak); border-color: var(--blue); color: var(--blue); }
+
+/* 版本历史 */
+.ver { display: flex; gap: 12px; padding: 11px 2px; border-bottom: 1px dashed var(--line); }
+.ver:last-child { border-bottom: 0; }
+.ver .v { font-family: var(--mono); font-size: 12px; color: var(--blue); min-width: 30px; padding-top: 1px; }
+.ver b { font-size: 13px; font-weight: 600; }
+.ver small { color: var(--faint); font-size: 11.5px; display: block; }
+
+/* ───── 对话页（三栏复刻）───── */
+.chat-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 0; height: 100%; }
+@media (max-width: 900px) { .chat-wrap { grid-template-columns: 1fr; } .sess-pane { display: none; } }
+.sess-pane {
+  border-right: 1px solid var(--line); background: var(--surface); display: flex;
+  flex-direction: column; overflow: hidden;
+}
+.pane-head { padding: 14px 16px 8px; }
+.pane-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.pane-search {
+  margin-top: 9px; display: flex; align-items: center; gap: 7px; border: 1px solid var(--line);
+  border-radius: var(--radius-s); padding: 6px 10px; color: var(--faint); font-size: 12px;
+}
+.sess-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+.sess-item {
+  border-radius: var(--radius-s); padding: 10px 12px; cursor: pointer; margin-bottom: 2px;
+}
+.sess-item:hover { background: var(--bg); }
+.sess-item.on { background: var(--blue-weak); }
+.sess-item b { font-size: 13px; font-weight: 600; display: block; }
+.sess-item small { font-size: 11px; color: var(--faint); }
+.pane-foot { padding: 12px; border-top: 1px solid var(--line); }
+.pane-foot .btn { width: 100%; }
+.chat-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+.roles-bar {
+  padding: 10px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center;
+  gap: 10px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap;
+}
+.roles-bar b { color: var(--fg); font-size: 13.5px; }
+.msgs { flex: 1; overflow-y: auto; padding: 20px 18px; display: flex; flex-direction: column; gap: 14px; }
+.msg { display: flex; gap: 11px; max-width: 86%; }
+.msg .avatar {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--blue-weak); color: var(--blue);
+  display: grid; place-items: center; font-size: 14px; flex: none;
+}
+.msg .bubble { min-width: 0; }
+.msg .meta { font-size: 11px; color: var(--faint); margin-bottom: 4px; }
+.msg .body {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 14px; font-size: 13.5px; white-space: pre-wrap; box-shadow: var(--shadow);
+}
+.msg.user { align-self: flex-end; flex-direction: row-reverse; }
+.msg.user .body { background: var(--blue-weak); border-color: #D8E6FD; }
+.toolev {
+  align-self: flex-start; margin-left: 41px; font-family: var(--mono); font-size: 12px;
+  background: var(--line2); color: var(--muted); border-radius: 7px; padding: 6px 12px;
+  max-width: 86%; overflow-x: auto;
+}
+.toolev .ok { color: var(--green); font-weight: 700; }
+.chat-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; gap: 10px; }
+.chat-foot input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-s);
+  background: var(--bg); padding: 9px 13px; font-size: 13.5px; font-family: inherit; color: var(--fg);
+}
+
+/* ───── 工具目录 ───── */
+.domains { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; }
+.domain { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
+.domain h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.domain .dsc { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+.toolrow {
+  display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line);
+}
+.toolrow code { font-family: var(--mono); font-size: 12.5px; flex: none; }
+.toolrow .d { font-size: 12px; color: var(--muted); min-width: 0; }
+.toolrow .chip { margin-left: auto; flex: none; }
+
+/* ───── 设置页 ───── */
+.settings { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .settings { grid-template-columns: 1fr; } }
+.vtabs { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px; height: fit-content; }
+.vtab {
+  display: block; width: 100%; text-align: left; border: 0; background: transparent;
+  color: var(--muted); padding: 8px 12px; border-radius: 7px; font-weight: 500;
+}
+.vtab.on { background: var(--blue-weak); color: var(--blue); font-weight: 600; }
+.pcard {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 14px;
+}
+.pcard .prow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.pcard h4 { font-size: 15px; font-weight: 600; }
+.status-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-size: 12px; font-weight: 600; }
+.status-ok::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+.pcard .kv { font-size: 13px; color: var(--muted); margin: 4px 0; }
+.pcard .kv code { font-family: var(--mono); font-size: 12.5px; color: var(--fg); }
+.pcard.planned { border-style: dashed; box-shadow: none; background: var(--bg); }
+.pcard.addp {
+  border-style: dashed; box-shadow: none; color: var(--blue); font-weight: 600;
+  display: grid; place-items: center; min-height: 70px; cursor: pointer; background: transparent;
+}
+
+/* 空态与 toast */
+.empty {
+  background: var(--surface); border: 1px dashed var(--line); border-radius: var(--radius);
+  text-align: center; padding: 46px 20px; color: var(--muted);
+}
+.empty b { color: var(--fg); display: block; font-size: 15px; margin-bottom: 6px; }
+.toast {
+  position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(8px);
+  background: #1F2937; color: #fff; border-radius: 8px; padding: 9px 18px; font-size: 13px;
+  opacity: 0; pointer-events: none; transition: all .25s; z-index: 60; max-width: 88vw;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* 页面切换 */
+.page { display: none; height: 100%; }
+.page.on { display: block; }
+#page-chat.on { display: block; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ 侧边栏 ═══════════ -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 15a8 8 0 0 1 16 0" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M12 3v4M5 19h14" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div><b>AgentDock</b><small>智能体中台控制台</small></div>
+  </div>
+  <div class="navgroup">工作台</div>
+  <button class="snav-item on" data-page="chat"><span class="ico">💬</span>对话</button>
+  <div class="navgroup">管理</div>
+  <button class="snav-item" data-page="agents"><span class="ico">🤖</span>智能体</button>
+  <button class="snav-item" data-page="catalog"><span class="ico">🧰</span>工具目录</button>
+  <button class="snav-item" data-page="evals"><span class="ico">📊</span>评测<span class="stg">阶段 3</span></button>
+  <button class="snav-item" data-page="settings"><span class="ico">⚙️</span>设置</button>
+  <div class="sidefoot">
+    <div class="live"><span class="dot"></span>实时已连接</div>
+    <div class="ver">v0.1 · AgentDock</div>
+  </div>
+</aside>
+
+<!-- ═══════════ 主区 ═══════════ -->
+<div class="main">
+  <div class="topbar">
+    <span class="crumb" id="crumb">工作台 / <b>对话</b></span>
+    <span class="sp"></span>
+    <div class="search">🔍 搜索…<span class="kbd">Ctrl K</span></div>
+    <button class="btn primary" id="topbtn">＋ 新对话</button>
+  </div>
+  <div class="content">
+
+    <!-- ───── 对话页 ───── -->
+    <section class="page on" id="page-chat">
+      <div class="chat-wrap">
+        <div class="sess-pane">
+          <div class="pane-head">
+            <div class="pane-title">💬 对话</div>
+            <div class="pane-search">🔍 搜索对话…</div>
+          </div>
+          <div class="sess-list">
+            <div class="sess-item on"><b>蓝牙耳机咨询</b><small>商城导购助手 · 刚刚</small></div>
+            <div class="sess-item"><b>双十一销量报表</b><small>商城运营助手 · 1 小时前</small></div>
+            <div class="sess-item"><b>笔记本推荐</b><small>商城导购助手 · 昨天</small></div>
+            <div class="sess-item"><b>库存告警阈值</b><small>商城运营助手 · 昨天</small></div>
+          </div>
+          <div class="pane-foot"><button class="btn primary">＋ 新对话</button></div>
+        </div>
+        <div class="chat-pane">
+          <div class="roles-bar"><b>🛒 商城导购助手</b><span>·</span>glm-4.7<span>·</span>standard 档<span>·</span><span class="mono">6 工具</span><span style="margin-left:auto;color:var(--green)">● 运行中</span></div>
+          <div class="msgs" id="msgs">
+            <div class="msg user">
+              <div class="avatar">🧑</div>
+              <div class="bubble"><div class="meta">你 · 刚刚</div><div class="body">300 以内有哪些蓝牙耳机？</div></div>
+            </div>
+            <div class="toolev"><span class="ok">✓</span> item.search {"keyword": "耳机", "max_results": 10} · 0.3s</div>
+            <div class="msg">
+              <div class="avatar">🛒</div>
+              <div class="bubble"><div class="meta">商城导购助手 · 刚刚 · 1,284 tokens</div><div class="body">300 元以内推荐这三款：
+
+1. 华为 FreeBuds SE 2 — 159 元（库存 300）
+2. 小米 Redmi Buds6 悦耳版 — 199 元（库存 500）
+3. 一加 Buds V — 249 元（库存 150）
+
+看重降噪的话，漫步者 Lolli3 ANC 是 299 元，刚好压线。</div></div>
+            </div>
+          </div>
+          <form class="chat-foot" id="chatform">
+            <input id="chatmsg" placeholder="问点什么…（回车发送）" autocomplete="off">
+            <button class="btn primary" type="submit">发送</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───── 智能体页 ───── -->
+    <section class="page" id="page-agents">
+      <div class="page-head">
+        <div>
+          <h1>智能体</h1>
+          <div class="desc">注册即接入：提示词、模型与工具权限可编辑，保存自动留版本并热生效</div>
+        </div>
+        <span class="sp"></span>
+        <button class="btn primary" id="newagent">＋ 新建智能体</button>
+      </div>
+      <div class="banner"> ⓘ 一个前台助手的拆分由评测数据触发（领域成功率 / token 峰值），当前两个智能体均健康运行。<span class="sp"></span><button class="btn" style="padding:3px 12px;font-size:12px">查看评测</button></div>
+      <div class="section-head"><h2>全部智能体</h2><span class="note">编辑器写入 agents/*.yaml · 保存即备份至 .versions/</span></div>
+      <div class="card-grid" id="agrid"></div>
+    </section>
+
+    <!-- ───── 工具目录页 ───── -->
+    <section class="page" id="page-catalog">
+      <div class="page-head">
+        <div>
+          <h1>工具目录</h1>
+          <div class="desc">平台资产：Agent 只能从目录勾选，不私藏工具；写操作统一注入幂等键</div>
+        </div>
+        <span class="sp"></span>
+        <button class="btn primary">＋ 注册新工具</button>
+      </div>
+      <div class="section-head"><h2>4 个域 · 9 个工具</h2><span class="note">工具 = 商城 REST API 的受控封装（适配器）</span></div>
+      <div class="domains" id="domains"></div>
+    </section>
+
+    <!-- ───── 评测页（阶段3占位）───── -->
+    <section class="page" id="page-evals">
+      <div class="page-head">
+        <div><h1>评测</h1><div class="desc">回归门禁与在线采样（阶段 3 上线）</div></div>
+      </div>
+      <div class="empty">
+        <b>评测子系统 · 阶段 3</b>
+        评测集（自然语言 + 数据库终态断言）· 三层判定 · 回归门禁 · 压测在线采样
+      </div>
+    </section>
+
+    <!-- ───── 设置页 ───── -->
+    <section class="page" id="page-settings">
+      <div class="page-head"><div><h1>设置</h1><div class="desc">模型接入与平台参数</div></div></div>
+      <div class="settings">
+        <div class="vtabs">
+          <button class="vtab on">模型与密钥</button>
+          <button class="vtab">通用</button>
+        </div>
+        <div>
+          <div class="pcard">
+            <div class="prow"><h4>智谱 GLM</h4><span class="status-ok">已连接</span></div>
+            <div class="kv">Key：<code>cb224fc8••••••••••••••••</code>（掩码显示）</div>
+            <div class="kv">端点：<code>https://open.bigmodel.cn/api/anthropic</code></div>
+            <div class="kv">模型：<span class="tag">glm-4.7</span> <span class="tag">standard 档</span></div>
+            <div style="margin-top:10px;display:flex;gap:8px"><button class="btn" id="testconn">测试连接</button><button class="btn">编辑</button></div>
+          </div>
+          <div class="pcard planned">
+            <div class="prow"><h4>LiteLLM 统一网关</h4><span class="tag">阶段 1 规划</span></div>
+            <div class="kv">各家 Key 集中配置于网关；平台侧仅保存网关地址与 virtual key。配额、成本、路由、failover 由网关统一管理——控制台此页成为它的管理面。</div>
+          </div>
+          <div class="pcard addp">＋ 添加供应商</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- ═══════════ 抽屉编辑器 ═══════════ -->
+<div class="mask" id="mask"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="row">
+      <div class="icon-box" id="d-icon">🛒</div>
+      <div style="min-width:0">
+        <h3 id="d-name">商城导购助手</h3>
+        <div class="sub" id="d-sub">mall-user-assistant · glm-4.7 · 已发布</div>
+      </div>
+      <span style="margin-left:auto"></span>
+      <button class="btn" id="d-close" style="padding:4px 12px">✕</button>
+    </div>
+    <div class="dtabs">
+      <button class="dtab on" data-dt="prompt">提示词与配置</button>
+      <button class="dtab" data-dt="matrix">工具矩阵</button>
+      <button class="dtab" data-dt="ver">版本历史</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="dpane on" id="dp-prompt">
+      <div class="grid2">
+        <div class="field"><label>模型档位</label><div class="val">standard · glm-4.7</div></div>
+        <div class="field"><label>温度</label><div class="val">0.2</div></div>
+      </div>
+      <div class="field"><label>系统提示词</label><textarea id="d-prompt"></textarea></div>
+      <div class="field"><label>护栏</label><div class="val">高危操作需用户确认：order.create、aftersales.create · 只读校验：关闭</div></div>
+    </div>
+    <div class="dpane" id="dp-matrix">
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px">每个工具显式声明（fail-closed，未知默认关）。点按切换，保存后生效。</p>
+      <div class="mwrap"><table class="mtx" id="mtx"><thead><tr><th>工具</th><th>风险</th><th>启用</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="dpane" id="dp-ver"><div id="vlist"></div></div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn danger" id="d-del">删除</button>
+    <span class="hint" id="d-dirty">没有未保存的修改</span>
+    <span class="sp"></span>
+    <button class="btn" id="d-cancel">取消</button>
+    <button class="btn primary" id="d-save">保存并应用</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const AGENTS = [
+  { icon: "🛒", name: "商城导购助手", id: "mall-user-assistant", model: "glm-4.7",
+    meta: 'glm-4.7 · 内置 · <b>7 个生效</b> · <span class="warn-c">2 个隐式</span>',
+    desc: "面向商城用户：商品咨询与推荐、订单查询、售后申请。写操作需用户确认。",
+    tags: ["商品咨询", "下单确认", "售后"], sess: "12 个会话 · 刚刚",
+    prompt: "你是商城的 AI 导购助手，用简洁中文回答。\n凡涉及商品、价格、库存的信息，必须先调用搜索工具获取真实数据，严禁编造。\n工具返回的价格单位是分，向用户展示时换算为元（例如 19900 分写作 199 元）。",
+    tools: {"item.search":1,"item.get":1,"cart.list":1,"cart.add":1,"order.create":1,"order.get":1,"aftersales.create":1,"stats.sales":0,"report.query":0},
+    vers: [["v2","调整价格换算规则与推荐语气","2026-12-02 14:20"],["v1","初始版本","2026-12-02 11:05"]] },
+  { icon: "📊", name: "商城运营助手", id: "mall-ops-assistant", model: "glm-4.7",
+    meta: 'glm-4.7 · 内置 · <b>3 个生效</b> · <span class="warn-c">6 个隐式</span>',
+    desc: "面向管理端：销量与库存统计、运营报表问答。只读角色，写工具一律拒绝。",
+    tags: ["数据问答", "只读", "报表"], sess: "5 个会话 · 1 小时前",
+    prompt: "你是商城的运营分析助手。只回答数据类问题，涉及的商品数据必须来自工具查询，禁止估计。所有金额以元呈现。",
+    tools: {"item.search":1,"item.get":1,"cart.list":0,"cart.add":0,"order.create":0,"order.get":0,"aftersales.create":0,"stats.sales":1,"report.query":1},
+    vers: [["v1","初始版本（只读运营角色）","2026-12-02 14:40"]] },
+];
+const TOOLS = [
+  ["item.search","商品域","按关键词搜索在售商品","ro"],
+  ["item.get","商品域","按 id 查商品详情","ro"],
+  ["cart.list","购物车域","查询当前用户购物车","ro"],
+  ["cart.add","购物车域","加入购物车（幂等键注入）","wr"],
+  ["order.create","订单域","创建订单（需确认）","wr"],
+  ["order.get","订单域","查询订单与状态","ro"],
+  ["aftersales.create","售后域","发起售后申请（需确认）","wr"],
+  ["stats.sales","运营域","销量/库存统计","ro"],
+  ["report.query","运营域","运营报表查询","ro"],
+];
+const DOMAINS = { "商品域":"商品查询与详情", "购物车域":"购物车读写", "订单域":"下单与订单查询", "售后域":"售后申请", "运营域":"统计与报表（管理端）" };
+
+let cur = 0, dirty = false;
+const $ = id => document.getElementById(id);
+function toast(m){ const t=$("toast"); t.textContent=m; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* 导航 */
+const CRUMBS = { chat:["工作台","对话"], agents:["管理","智能体"], catalog:["管理","工具目录"], evals:["管理","评测"], settings:["管理","设置"] };
+const TOPBTN = { chat:"＋ 新对话", agents:"＋ 新建智能体", catalog:"＋ 注册新工具", evals:"", settings:"" };
+document.querySelectorAll(".snav-item").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".snav-item").forEach(x => x.classList.toggle("on", x === b));
+  const p = b.dataset.page;
+  document.querySelectorAll(".page").forEach(x => x.classList.toggle("on", x.id === "page-" + p));
+  const c = CRUMBS[p]; $("crumb").innerHTML = c[0] + " / <b>" + c[1] + "</b>";
+  $("topbtn").textContent = TOPBTN[p]; $("topbtn").style.display = TOPBTN[p] ? "" : "none";
+}));
+
+/* 智能体卡片 */
+function renderCards(){
+  $("agrid").innerHTML = AGENTS.map((a,i)=>`
+    <div class="acard">
+      <div class="acard-head">
+        <div class="icon-box">${a.icon}</div>
+        <div style="min-width:0">
+          <div class="acard-name">${a.name}<span class="sdot" title="生效中"></span></div>
+          <div class="acard-meta">${a.meta}</div>
+        </div>
+        <button class="editbtn" data-edit="${i}" title="编辑">✏️</button>
+      </div>
+      <div class="acard-desc">${a.desc}</div>
+      <div class="tags">${a.tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div>
+      <div class="acard-foot">${a.sess}<span class="link" data-edit="${i}">打开最近会话 →</span></div>
+    </div>`).join("") + `<div class="acard newcard" id="newcard2">＋<span>新建智能体（可复制自现有）</span></div>`;
+  document.querySelectorAll("[data-edit]").forEach(el=>el.addEventListener("click",()=>openDrawer(+el.dataset.edit)));
+  $("newcard2").addEventListener("click",()=>toast("新建：复制自 → 商城导购助手（原型演示）"));
+}
+$("newagent").addEventListener("click",()=>toast("新建：复制自 → 商城导购助手（原型演示）"));
+
+/* 抽屉 */
+function openDrawer(i){ cur=i; dirty=false; const a=AGENTS[i];
+  $("d-icon").textContent=a.icon; $("d-name").textContent=a.name;
+  $("d-sub").innerHTML=`${a.id} · ${a.model} · ${dirty?"未保存":"已发布"}`;
+  $("d-prompt").value=a.prompt; renderMtx(); renderVers(); setDirty(false);
+  $("drawer").classList.add("show"); $("mask").classList.add("show");
+}
+function closeDrawer(){ $("drawer").classList.remove("show"); $("mask").classList.remove("show"); }
+$("d-close").addEventListener("click",closeDrawer); $("d-cancel").addEventListener("click",closeDrawer);
+$("mask").addEventListener("click",closeDrawer);
+$("d-del").addEventListener("click",()=>{ toast("内置智能体不可删除（原型演示）"); });
+document.querySelectorAll(".dtab").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll(".dtab").forEach(x=>x.classList.toggle("on",x===t));
+  document.querySelectorAll(".dpane").forEach(p=>p.classList.toggle("on",p.id==="dp-"+t.dataset.dt));
+}));
+function renderMtx(){
+  const a=AGENTS[cur];
+  $("mtx").querySelector("tbody").innerHTML = TOOLS.map(([n,,,r])=>`
+    <tr><td class="tn">${n}</td><td><span class="chip ${r==="wr"?"wr":"ro"}">${r==="wr"?"写":"读"}</span></td>
+    <td><button class="tgl ${a.tools[n]?"on":""}" data-tool="${n}">${a.tools[n]?"开":"关"}</button></td></tr>`).join("");
+  document.querySelectorAll(".tgl[data-tool]").forEach(b=>b.addEventListener("click",()=>{
+    const n=b.dataset.tool; a.tools[n]=a.tools[n]?0:1;
+    b.classList.toggle("on",!!a.tools[n]); b.textContent=a.tools[n]?"开":"关"; setDirty(true);
+  }));
+}
+function renderVers(){
+  $("vlist").innerHTML = AGENTS[cur].vers.map(([v,note,t])=>
+    `<div class="ver"><span class="v">${v}</span><div><b>${note}</b><small>${t} · 保存即写盘并备份至 .versions/</small></div></div>`).join("");
+}
+function setDirty(d){ dirty=d;
+  $("d-dirty").textContent = d?"有未保存的修改——保存将自动备份当前版本":"没有未保存的修改";
+  $("d-sub").innerHTML = `${AGENTS[cur].id} · ${AGENTS[cur].model} · ${d?"<span style='color:var(--orange-deep)'>未保存</span>":"已发布"}`;
+}
+$("d-save").addEventListener("click",()=>{
+  const a=AGENTS[cur]; a.vers.unshift(["v"+(a.vers.length+1),"（原型演示）手动保存","刚刚"]);
+  renderVers(); setDirty(false); toast("已保存并应用 · 备份至 .versions/（原型演示）");
+});
+
+/* 工具目录 */
+$("domains").innerHTML = (()=>{
+  const by={}; TOOLS.forEach(t=>(by[t[1]]=by[t[1]]||[]).push(t));
+  return Object.entries(by).map(([d,ts])=>`
+    <div class="domain"><h4>${d}</h4><div class="dsc">${DOMAINS[d]||""}</div>
+    ${ts.map(t=>`<div class="toolrow"><code>${t[0]}</code><span class="d">${t[2]}</span><span class="chip ${t[3]==="wr"?"wr":"ro"}">${t[3]==="wr"?"写":"读"}</span></div>`).join("")}
+    </div>`).join("");
+})();
+
+/* 对话演示 */
+$("chatform").addEventListener("submit",e=>{
+  e.preventDefault(); const inp=$("chatmsg"); const q=inp.value.trim(); if(!q)return;
+  const box=$("msgs");
+  box.insertAdjacentHTML("beforeend",
+    `<div class="msg user"><div class="avatar">🧑</div><div class="bubble"><div class="meta">你 · 刚刚</div><div class="body"></div></div></div>`);
+  box.lastElementChild.querySelector(".body").textContent=q;
+  box.insertAdjacentHTML("beforeend",`<div class="toolev"><span class="ok">✓</span> item.search {"keyword": "${q.slice(0,10)}"}</div>`);
+  box.insertAdjacentHTML("beforeend",
+    `<div class="msg"><div class="avatar">🛒</div><div class="bubble"><div class="meta">商城导购助手 · 刚刚</div><div class="body">（原型演示）真实平台此处流式返回商城数据。</div></div></div>`);
+  inp.value=""; box.scrollTop=box.scrollHeight;
+});
+$("topbtn").addEventListener("click",()=>toast("新建对话（原型演示）"));
+$("testconn").addEventListener("click",()=>toast("连接成功 · glm-4.7 可用（原型演示）"));
+
+renderCards();
+</script>
+</body>
+</html>

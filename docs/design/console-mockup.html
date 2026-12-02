@@ -1,0 +1,505 @@
+<title>AgentDock 控制台原型</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 设计契约 —— 中台控制台：冷静、信息密度克制、双主题
+   布局：顶栏导航(5项封顶) + 视图区(左栏列表 + 右侧工作区) */
+:root {
+  --bg: #F6F7F9; --surface: #FFFFFF; --surface2: #F0F2F6; --line: #E3E7EE;
+  --fg: #1A2233; --muted: #66708A; --accent: #2456D6; --accent-weak: #E8EEFB;
+  --ok: #16825D; --ok-weak: #E2F3EC; --warn: #B25E09; --warn-weak: #FBF0E2;
+  --danger: #C03B3B; --danger-weak: #F9E9E9;
+  --font-ui: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141D; --surface: #171C28; --surface2: #1D2331; --line: #2A3245;
+    --fg: #E6EAF2; --muted: #8B94A8; --accent: #6E97F5; --accent-weak: #1D2740;
+    --ok: #3DBE8B; --ok-weak: #12291F; --warn: #E0A458; --warn-weak: #2E2416;
+    --danger: #E5696E; --danger-weak: #32202A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141D; --surface: #171C28; --surface2: #1D2331; --line: #2A3245;
+  --fg: #E6EAF2; --muted: #8B94A8; --accent: #6E97F5; --accent-weak: #1D2740;
+  --ok: #3DBE8B; --ok-weak: #12291F; --warn: #E0A458; --warn-weak: #2E2416;
+  --danger: #E5696E; --danger-weak: #32202A;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui);
+  font-size: 14px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, .navbtn:focus-visible, .tabbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── 顶栏 ─────────────────────────── */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg);
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding-block: 14px; border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+.brand svg { display: block; }
+.brand small { color: var(--muted); font-weight: 500; font-size: 12px; }
+.nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.navbtn {
+  border: 0; background: transparent; color: var(--muted); font-size: 14px;
+  padding: 7px 14px; border-radius: 8px; font-weight: 500;
+}
+.navbtn:hover { background: var(--surface2); color: var(--fg); }
+.navbtn.on { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.navbtn .tag { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.live { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+/* ── 视图骨架 ─────────────────────── */
+.view { display: none; flex: 1; padding-block: 20px; gap: 16px; }
+.view.on { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+@media (max-width: 820px) { .view.on { grid-template-columns: 1fr; } }
+
+.rail { display: flex; flex-direction: column; gap: 8px; }
+.railcard {
+  border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius);
+  padding: 12px 14px; text-align: left; width: 100%;
+}
+.railcard:hover { border-color: var(--accent); }
+.railcard.on { border-color: var(--accent); background: var(--accent-weak); }
+.railcard b { display: block; font-size: 14px; color: var(--fg); }
+.railcard span { font-size: 12px; color: var(--muted); }
+.railcard .new { color: var(--accent); font-weight: 600; }
+.railtitle { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 4px 2px 0; }
+
+.panel { border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); min-width: 0; }
+.panel-head {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 10px 16px; border-bottom: 1px solid var(--line);
+}
+.tabbtn {
+  border: 0; background: transparent; color: var(--muted); font-size: 13px;
+  padding: 6px 12px; border-radius: 7px; font-weight: 500;
+}
+.tabbtn.on { background: var(--surface2); color: var(--fg); font-weight: 600; }
+.panel-body { padding: 18px 16px; }
+.tabpane { display: none; }
+.tabpane.on { display: block; }
+
+/* ── 通用元件 ─────────────────────── */
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
+  border-radius: 999px; padding: 2px 10px;
+}
+.chip.ro { color: var(--ok); background: var(--ok-weak); }
+.chip.wr { color: var(--danger); background: var(--danger-weak); }
+.chip.acc { color: var(--accent); background: var(--accent-weak); }
+.chip.warn { color: var(--warn); background: var(--warn-weak); }
+.field { margin-bottom: 16px; min-width: 0; }
+.field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+.field .val {
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+  background: var(--surface2); font-size: 13px;
+}
+.field .val.mono { font-family: var(--font-mono); font-size: 12.5px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }
+textarea.code {
+  width: 100%; min-height: 150px; resize: vertical;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface2);
+  color: var(--fg); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.7;
+  padding: 12px;
+}
+.btn {
+  border: 1px solid var(--line); background: var(--surface2); color: var(--fg);
+  border-radius: 8px; padding: 7px 16px; font-size: 13px; font-weight: 600;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:hover { border-color: var(--accent); }
+
+/* ── 工具矩阵 ─────────────────────── */
+.matrix-wrap { overflow-x: auto; }
+table.matrix { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 13px; }
+.matrix th, .matrix td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.matrix th { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.matrix td.toolname { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+.tgl {
+  border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 700;
+  padding: 3px 13px; background: transparent; color: var(--muted);
+}
+.tgl.on { background: var(--accent-weak); border-color: var(--accent); color: var(--accent); }
+
+/* ── Playground ───────────────────── */
+.chat { display: flex; flex-direction: column; height: 560px; }
+.chat-log { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.msg { max-width: 78%; padding: 10px 14px; border-radius: 12px; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--accent-weak); color: var(--fg); }
+.msg.bot { align-self: flex-start; background: var(--surface2); border: 1px solid var(--line); }
+.toolev {
+  align-self: flex-start; font-family: var(--font-mono); font-size: 12px;
+  color: var(--accent); background: var(--accent-weak); border-radius: 8px; padding: 5px 12px;
+}
+.chat-input { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.chat-input input {
+  flex: 1; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2);
+  color: var(--fg); padding: 9px 12px; font-size: 13px; font-family: inherit; min-width: 0;
+}
+
+/* ── 版本历史 ─────────────────────── */
+.ver { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.ver:last-child { border-bottom: 0; }
+.ver .v { font-family: var(--font-mono); font-size: 12px; color: var(--accent); min-width: 34px; padding-top: 2px; }
+.ver small { color: var(--muted); }
+
+/* ── 工具目录 ─────────────────────── */
+.domains { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.domain { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; min-width: 0; }
+.domain h4 { margin: 0 0 4px; font-size: 13px; }
+.domain .dsc { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.toolrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 0; border-top: 1px solid var(--line);
+}
+.toolrow code { font-family: var(--font-mono); font-size: 12.5px; }
+
+/* ── 模型配置 ─────────────────────── */
+.provider { display: flex; flex-direction: column; gap: 10px; }
+.status-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-weight: 600; font-size: 13px; }
+.status-ok::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+/* ── 空态/提示 ───────────────────── */
+.empty {
+  border: 1px dashed var(--line); border-radius: var(--radius); text-align: center;
+  padding: 40px 20px; color: var(--muted); background: var(--surface);
+}
+.empty b { color: var(--fg); display: block; margin-bottom: 6px; }
+.footnote {
+  padding-block: 14px; color: var(--muted); font-size: 12px;
+  border-top: 1px solid var(--line); display: flex; gap: 18px; flex-wrap: wrap;
+}
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  background: var(--fg); color: var(--bg); border-radius: 8px; padding: 9px 18px;
+  font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  z-index: 20; max-width: 88vw;
+}
+.toast.show { opacity: 1; }
+.savebar {
+  position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding: 10px 16px; flex-wrap: wrap;
+}
+.savebar .hint { font-size: 12px; color: var(--muted); }
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 15a8 8 0 0 1 16 0" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M12 3v4M5 19h14" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    AgentDock <small>控制台 · 设计原型 v1</small>
+  </div>
+  <nav class="nav" aria-label="主导航">
+    <button class="navbtn" data-view="playground">Playground</button>
+    <button class="navbtn on" data-view="agents">智能体</button>
+    <button class="navbtn" data-view="catalog">工具目录</button>
+    <button class="navbtn" data-view="models">模型配置</button>
+    <button class="navbtn" data-view="evals">评测<span class="tag">阶段3</span></button>
+  </nav>
+  <div class="live"><span class="dot"></span>SSE 已连接</div>
+</header>
+
+<!-- ═══ 视图：智能体（默认展示） ═══ -->
+<section class="view on" id="view-agents">
+  <aside class="rail">
+    <div class="railtitle">智能体（可插拔）</div>
+    <button class="railcard on" data-agent="0">
+      <b>🛒 商城导购助手</b><span>mall-user-assistant · 6 工具 · v2</span>
+    </button>
+    <button class="railcard" data-agent="1">
+      <b>📊 商城运营助手</b><span>mall-ops-assistant · 3 工具 · v1</span>
+    </button>
+    <button class="railcard"><span class="new">＋ 新建智能体…（可复制自现有）</span></button>
+  </aside>
+
+  <div class="panel">
+    <div class="panel-head">
+      <button class="tabbtn on" data-tab="cfg">配置</button>
+      <button class="tabbtn" data-tab="matrix">工具矩阵</button>
+      <button class="tabbtn" data-tab="skill">Skill</button>
+      <button class="tabbtn" data-tab="history">版本历史</button>
+      <span style="margin-left:auto"><span class="chip acc" id="agent-chip">已发布</span></span>
+    </div>
+
+    <div class="panel-body tabpane on" id="tab-cfg">
+      <div class="grid2">
+        <div class="field"><label>名称 / 标识</label><div class="val mono" id="f-name">mall-user-assistant</div></div>
+        <div class="field"><label>模型档位</label><div class="val" id="f-model">standard · glm-4.7 · 温度 0.2</div></div>
+      </div>
+      <div class="field"><label>系统提示词（保存即生效，自动备份旧版本）</label>
+        <textarea class="code" id="f-prompt"></textarea>
+      </div>
+      <div class="field"><label>护栏</label>
+        <div class="val" id="f-guard">高危操作需用户确认：order.create、aftersales.create　·　只读校验：关闭</div>
+      </div>
+    </div>
+
+    <div class="panel-body tabpane" id="tab-matrix">
+      <p style="margin:0 0 12px;color:var(--muted);font-size:13px">
+        每个工具显式声明开关（fail-closed，未知默认关）。点按可切换，改动进入未保存状态。
+      </p>
+      <div class="matrix-wrap">
+        <table class="matrix" id="mtable">
+          <thead><tr><th>工具</th><th>风险</th><th id="m-col-a">商城导购</th><th id="m-col-b">商城运营</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel-body tabpane" id="tab-skill">
+      <div class="empty">
+        <b>Skill 沉淀 · 阶段 2</b>
+        从成功的 Agent 运行中提取工具链与验证结果，生成可复用技能（执行 → 复盘 → 沉淀 → 复用）。
+      </div>
+    </div>
+
+    <div class="panel-body tabpane" id="tab-history">
+      <div id="verlist"></div>
+    </div>
+
+    <div class="savebar">
+      <span class="hint" id="dirty-hint">没有未保存的修改</span>
+      <span style="margin-left:auto"></span>
+      <button class="btn">取消</button>
+      <button class="btn primary" id="savebtn">保存并应用</button>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 视图：Playground ═══ -->
+<section class="view" id="view-playground">
+  <aside class="rail">
+    <div class="railtitle">选择智能体试聊</div>
+    <button class="railcard on"><b>🛒 商城导购助手</b><span>standard 档 · 6 工具</span></button>
+    <button class="railcard"><b>📊 商城运营助手</b><span>lite 档 · 3 工具（只读）</span></button>
+    <div class="railtitle" style="margin-top:10px">本次会话</div>
+    <div class="railcard"><span>token 2.4k · 工具 1 次 · 首字 0.9s</span></div>
+  </aside>
+  <div class="panel chat">
+    <div class="chat-log" id="chatlog">
+      <div class="msg user">300 以内有哪些蓝牙耳机？</div>
+      <div class="toolev">🔧 item.search {"keyword": "耳机", "max_results": 10}</div>
+      <div class="msg bot">300 元以内推荐这几款：
+1. 华为 FreeBuds SE 2 蓝牙耳机 — 159 元（库存 300）
+2. 小米 Redmi Buds6 悦耳版 — 199 元（库存 500）
+3. 一加 Buds V — 249 元（库存 150）
+如果看重降噪，漫步者 Lolli3 ANC 是 299 元，刚好压线。</div>
+    </div>
+    <form class="chat-input" id="chatform">
+      <input id="chatmsg" placeholder="试试：最便宜的笔记本多少钱？" autocomplete="off">
+      <button class="btn primary" type="submit">发送</button>
+    </form>
+  </div>
+</section>
+
+<!-- ═══ 视图：工具目录 ═══ -->
+<section class="view" id="view-catalog">
+  <aside class="rail">
+    <div class="railtitle">平台资产</div>
+    <div class="railcard"><b>4 个域 · 9 个工具</b><span>Agent 从目录勾选，不私藏工具</span></div>
+    <button class="railcard"><span class="new">＋ 注册新工具…</span></button>
+  </aside>
+  <div class="panel"><div class="panel-body">
+    <div class="domains" id="domains"></div>
+  </div></div>
+</section>
+
+<!-- ═══ 视图：模型配置 ═══ -->
+<section class="view" id="view-models">
+  <aside class="rail">
+    <div class="railtitle">接入方式</div>
+    <div class="railcard"><b>当前：直连供应商</b><span>阶段 1 切换为 LiteLLM 统一网关</span></div>
+    <div class="railcard"><span class="new">＋ 接入新供应商…</span></div>
+  </aside>
+  <div class="panel"><div class="panel-body provider">
+    <div class="field"><label>供应商</label>
+      <div class="val">智谱 GLM（Anthropic 兼容端点）　<span class="status-ok">已连接</span></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>API Key</label><div class="val mono">cb224fc8••••••••••••••••（掩码显示）</div></div>
+      <div class="field"><label>默认模型</label><div class="val mono">glm-4.7</div></div>
+    </div>
+    <div class="field"><label>Base URL</label><div class="val mono">https://open.bigmodel.cn/api/anthropic</div></div>
+    <div class="field"><label>阶段 1：LiteLLM 统一网关（规划中）</label>
+      <div class="val">各家 Key 集中配置于 LiteLLM；平台侧只保存网关地址与 virtual key。配额、成本、路由、failover 由网关统一管理。</div>
+    </div>
+    <button class="btn" id="testconn">测试连接</button>
+  </div></div>
+</section>
+
+<!-- ═══ 视图：评测（阶段3占位） ═══ -->
+<section class="view" id="view-evals">
+  <div class="panel"><div class="panel-body">
+    <div class="empty">
+      <b>评测子系统 · 阶段 3 上线</b>
+      评测集（自然语言 + 数据库终态断言）· 三层判定 · 回归门禁 · 压测在线采样
+    </div>
+  </div></div>
+</section>
+
+<footer class="footnote">
+  <span>入口一：商城网站悬浮助手（hmall-portal :18081）</span>
+  <span>入口二：本控制台（Playground 与可插拔管理）</span>
+  <span>两个入口共用同一 platform API</span>
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+const AGENTS = [
+  {
+    name: "mall-user-assistant", model: "standard · glm-4.7 · 温度 0.2",
+    guard: "高危操作需用户确认：order.create、aftersales.create　·　只读校验：关闭",
+    prompt: "你是商城的 AI 导购助手，用简洁中文回答。\n凡涉及商品、价格、库存的信息，必须先调用搜索工具获取真实数据，严禁编造。\n工具返回的价格单位是分，向用户展示时换算为元（例如 19900 分写作 199 元）。",
+    tools: { "item.search": 1, "item.get": 1, "cart.list": 1, "cart.add": 1, "order.create": 1, "order.get": 1, "aftersales.create": 1, "stats.sales": 0, "report.query": 0 },
+    versions: [
+      ["v2", "调整价格换算规则与推荐语气", "2026-12-02 14:20"],
+      ["v1", "初始版本", "2026-12-02 11:05"],
+    ],
+  },
+  {
+    name: "mall-ops-assistant", model: "lite · glm-4.7 · 温度 0.1",
+    guard: "只读校验：开启（write 工具一律拒绝执行）",
+    prompt: "你是商城的运营分析助手。只回答数据类问题，涉及的商品数据必须来自工具查询，禁止估计。所有金额以元呈现。",
+    tools: { "item.search": 1, "item.get": 1, "cart.list": 0, "cart.add": 0, "order.create": 0, "order.get": 0, "aftersales.create": 0, "stats.sales": 1, "report.query": 1 },
+    versions: [["v1", "初始版本（只读运营角色）", "2026-12-02 14:40"]],
+  },
+];
+const TOOLS = [
+  ["item.search", "商品域", "按关键词搜索在售商品", "ro"],
+  ["item.get", "商品域", "按 id 查商品详情", "ro"],
+  ["cart.list", "购物车域", "查询当前用户购物车", "ro"],
+  ["cart.add", "购物车域", "加购（幂等键注入）", "wr"],
+  ["order.create", "订单域", "创建订单（需确认）", "wr"],
+  ["order.get", "订单域", "查询订单与状态", "ro"],
+  ["aftersales.create", "售后域", "发起售后申请（需确认）", "wr"],
+  ["stats.sales", "运营域", "销量/库存统计", "ro"],
+  ["report.query", "运营域", "运营报表查询", "ro"],
+];
+
+let cur = 0, dirty = false;
+
+/* 视图切换 */
+document.querySelectorAll(".navbtn[data-view]").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".navbtn").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + b.dataset.view));
+}));
+
+/* Agent 选择 */
+function renderAgent() {
+  const a = AGENTS[cur];
+  document.querySelectorAll(".railcard[data-agent]").forEach(c => c.classList.toggle("on", +c.dataset.agent === cur));
+  document.getElementById("f-name").textContent = a.name;
+  document.getElementById("f-model").textContent = a.model;
+  document.getElementById("f-guard").textContent = a.guard;
+  document.getElementById("f-prompt").value = a.prompt;
+  document.getElementById("m-col-a").textContent = cur === 0 ? "商城导购" : "商城运营";
+  document.getElementById("m-col-b").textContent = cur === 1 ? "商城运营" : "商城导购";
+  renderMatrix();
+  renderVersions();
+  setDirty(false);
+}
+document.querySelectorAll(".railcard[data-agent]").forEach(c => c.addEventListener("click", () => { cur = +c.dataset.agent; renderAgent(); }));
+
+/* Tab 切换（事件委托，两个面板复用） */
+document.querySelectorAll(".panel-head").forEach(h => h.addEventListener("click", e => {
+  const t = e.target.closest(".tabbtn"); if (!t) return;
+  const panel = h.closest(".panel");
+  h.querySelectorAll(".tabbtn").forEach(x => x.classList.toggle("on", x === t));
+  panel.querySelectorAll(".tabpane").forEach(p => p.classList.toggle("on", p.id === "tab-" + t.dataset.tab));
+}));
+
+/* 工具矩阵 */
+function renderMatrix() {
+  const a = AGENTS[cur], other = AGENTS[1 - cur];
+  const tb = document.querySelector("#mtable tbody");
+  tb.innerHTML = "";
+  TOOLS.forEach(([name, , , risk]) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="toolname">${name}</td>
+      <td><span class="chip ${risk === "wr" ? "wr" : "ro"}">${risk === "wr" ? "写" : "读"}</span></td>
+      <td><button class="tgl ${a.tools[name] ? "on" : ""}">${a.tools[name] ? "开" : "关"}</button></td>
+      <td><button class="tgl ${other.tools[name] ? "on" : ""}">${other.tools[name] ? "开" : "关"}</button></td>`;
+    tr.querySelector("td:nth-child(3) .tgl").addEventListener("click", e => {
+      a.tools[name] = a.tools[name] ? 0 : 1;
+      e.target.classList.toggle("on", !!a.tools[name]);
+      e.target.textContent = a.tools[name] ? "开" : "关";
+      setDirty(true);
+    });
+    tr.querySelector("td:nth-child(4) .tgl").disabled = true;
+    tr.querySelector("td:nth-child(4) .tgl").style.opacity = 0.45;
+    tb.appendChild(tr);
+  });
+}
+
+/* 版本历史 */
+function renderVersions() {
+  const box = document.getElementById("verlist");
+  box.innerHTML = AGENTS[cur].versions.map(([v, note, t]) =>
+    `<div class="ver"><span class="v">${v}</span><div><b>${note}</b><br><small>${t} · 保存即写盘并备份至 .versions/</small></div></div>`
+  ).join("");
+}
+
+/* 脏状态与保存 */
+function setDirty(d) {
+  dirty = d;
+  document.getElementById("dirty-hint").textContent = d ? "有未保存的修改——保存会自动备份当前版本" : "没有未保存的修改";
+  document.getElementById("agent-chip").textContent = d ? "未保存" : "已发布";
+}
+document.getElementById("savebtn").addEventListener("click", () => {
+  const a = AGENTS[cur];
+  a.versions.unshift(["v" + (a.versions.length + 1), "（原型演示）手动保存", "刚刚"]);
+  renderVersions(); setDirty(false); toast("已保存并应用 · 备份至 .versions/（原型演示）");
+});
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* 工具目录 */
+document.getElementById("domains").innerHTML = (() => {
+  const byDomain = {};
+  TOOLS.forEach(t => (byDomain[t[1]] = byDomain[t[1]] || []).push(t));
+  const desc = { "商品域": "商品查询与详情", "购物车域": "购物车读写", "订单域": "下单与订单查询", "售后域": "售后申请", "运营域": "统计与报表（管理端）" };
+  return Object.entries(byDomain).map(([d, ts]) => `
+    <div class="domain"><h4>${d}</h4><div class="dsc">${desc[d] || ""}</div>
+      ${ts.map(t => `<div class="toolrow"><code>${t[0]}</code><span>${t[2]}</span><span class="chip ${t[3] === "wr" ? "wr" : "ro"}">${t[3] === "wr" ? "写" : "读"}</span></div>`).join("")}
+    </div>`).join("");
+})();
+
+/* Playground 演示交互 */
+document.getElementById("chatform").addEventListener("submit", e => {
+  e.preventDefault();
+  const inp = document.getElementById("chatmsg");
+  const q = inp.value.trim(); if (!q) return;
+  const log = document.getElementById("chatlog");
+  const u = document.createElement("div"); u.className = "msg user"; u.textContent = q; log.appendChild(u);
+  const tool = document.createElement("div"); tool.className = "toolev";
+  tool.textContent = `🔧 item.search {"keyword": "${q.slice(0, 12)}"}`; log.appendChild(tool);
+  const b = document.createElement("div"); b.className = "msg bot";
+  b.textContent = "（原型演示）真实平台中将流式返回商城数据回答，此处为静态示意。"; log.appendChild(b);
+  inp.value = ""; log.scrollTop = log.scrollHeight;
+});
+
+/* 模型配置测试连接 */
+document.getElementById("testconn").addEventListener("click", () => toast("连接成功 · glm-4.7 可用（原型演示）"));
+
+renderAgent();
+</script>
