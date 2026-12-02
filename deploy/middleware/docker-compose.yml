@@ -1,0 +1,79 @@
+name: agentdock-mw
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: agentdock-mysql
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在同目录 .env 中设置 MYSQL_ROOT_PASSWORD}
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    ports:
+      - "13306:3306"
+    volumes:
+      - agentdock-mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+
+  redis:
+    image: redis:7.2
+    container_name: agentdock-redis
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "6380:6379"
+    volumes:
+      - agentdock-redis-data:/data
+
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: agentdock-rabbitmq
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      RABBITMQ_DEFAULT_USER: hmall
+      RABBITMQ_DEFAULT_PASS: "123"
+      RABBITMQ_DEFAULT_VHOST: /hmall
+      TZ: Asia/Shanghai
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - agentdock-rabbit-data:/var/lib/rabbitmq
+
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: agentdock-nacos
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      MODE: standalone
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      TZ: Asia/Shanghai
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    volumes:
+      - agentdock-nacos-logs:/home/nacos/logs
+
+  seata:
+    image: seataio/seata-server:1.6.1
+    container_name: agentdock-seata
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      SEATA_IP: 192.168.6.97
+      SEATA_PORT: "8091"
+      STORE_MODE: file
+      TZ: Asia/Shanghai
+    ports:
+      - "8091:8091"
+      - "7091:7091"
+
+volumes:
+  agentdock-mysql-data: {}
+  agentdock-redis-data: {}
+  agentdock-rabbit-data: {}
+  agentdock-nacos-logs: {}
