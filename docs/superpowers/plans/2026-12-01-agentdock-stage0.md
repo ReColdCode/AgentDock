@@ -1,5 +1,7 @@
 # AgentDock 阶段 0（最小闭环）实施计划
 
+> **执行进度**：Task 1~3 已完成并通过验收（2026-12-02）——6 服务 + 网关在服务器健康运行，商品接口经网关可达。Task 4 待开始。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 商城微服务在服务器跑通，裸 Agent（FastAPI + LangGraph）通过 1 个查商品工具调商城真实数据，Langfuse 自托管可见全链路 trace——浏览器问→Agent 查商品→流式回答。

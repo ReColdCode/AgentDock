@@ -41,6 +41,9 @@ services:
       - "15672:15672"
     volumes:
       - agentdock-rabbit-data:/var/lib/rabbitmq
+      # 延迟消息插件（trade 延迟队列依赖），volume 挂载保证容器重建后仍在
+      - ./rabbitmq-plugins/rabbitmq_delayed_message_exchange-3.12.0.ez:/plugins/rabbitmq_delayed_message_exchange-3.12.0.ez:ro
+      - ./rabbitmq-plugins/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
 
   nacos:
     image: nacos/nacos-server:v2.2.3
