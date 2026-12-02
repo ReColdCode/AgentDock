@@ -12,10 +12,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # 模型接入（阶段1：把 url 指向 LiteLLM 即完成切换）
-    deepseek_api_key: str = ""
-    deepseek_base_url: str = "https://api.deepseek.com"
-    model_name: str = "deepseek-chat"
+    # 模型接入（供应商无关：GLM/DeepSeek/OpenAI 均为 OpenAI 或 Anthropic 兼容端点；
+    # 阶段1把 base_url 指向 LiteLLM 即完成切换，零代码改动）
+    llm_provider: str = "anthropic"
+    llm_api_key: str = ""
+    llm_base_url: str = "https://open.bigmodel.cn/api/anthropic"
+    llm_model_name: str = "glm-4.7"
 
     # 业务后台（商城 item-service）
     item_service_url: str = "http://192.168.6.97:8081"
