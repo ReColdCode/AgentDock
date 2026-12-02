@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: gateway
+  cloud:
+    nacos:
+      server-addr: 192.168.6.97:8848
+      config:
+        file-extension: yaml
+        shared-configs:
+          - dataId: shared-log.yaml # 共享日志配置
+        refresh-enabled: true #开启配置刷新
+    gateway:
+      discovery:
+        locator:
+          enabled: true

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 服务器（192.168.6.97）一切写操作仅限 `~/txh_dev/agentdock/` 内；**绝不触碰/改动/清理他人容器、卷、端口**；所有服务器命令经 `python C:\Users\97653\.ssh\sshx.py '<命令>'`（PowerShell 单引号包裹，命令内避免 `$` 转义问题）。
-- 端口分配（已核实未被占用）：MySQL **13306**、Redis **6380**、RabbitMQ **5672**/**15672**、Nacos **8848**/**9848**、Seata **8091**/**7091**、Langfuse Web **13000**、hm-gateway **15280**（原 8080 被占）、item-service **18083**（原 8083 被占）；其余服务端口不变（8081/8082/8085/8086）。
+- 端口分配（2026-12-02 按实际配置核实修正）：MySQL **13306**、Redis **6380**、RabbitMQ **5672**/**15672**、Nacos **8848**/**9848**、Seata **8091**/**7091**、Langfuse Web **13000**、hm-gateway **15280**（原 8080 被占）；服务实际端口与占用核实结论：user **8084**、cart **8082**、item **8081**（计划初稿误记为 8083，实际 8081 空闲，无需改）、trade **8085**、pay **8086**。
 - 容器命名 `agentdock-*`，compose 项目名 `agentdock-*`，每个容器设 mem_limit。
 - 不改 Java 包名/不重组目录/不删 hm-service；MySQL root 密码 `<MYSQL_PASSWORD>`（测试数据，无敏感性）；RabbitMQ `hmall/123`、vhost `/hmall`。
 - 密钥不入 git：`platform/.env` 已被根 `.gitignore` 的 `.env` 规则覆盖，提交前用 `git status` 复核。
@@ -25,45 +25,30 @@
 ### Task 1: 本地构建环境 + 商城可执行化改造
 
 **Files:**
-- Create: `D:\tools\` 下的 Maven（便携版）
-- Modify: `user-service/pom.xml`、`cart-service/pom.xml`、`trade-service/pom.xml`、`pay-service/pom.xml`（各加 spring-boot-maven-plugin + finalName）
+- Create: `D:\tools\` 下的 Maven（便携版，实际取 3.9.16）
+- Modify: `user-service/pom.xml`（补 nacos-config/bootstrap 依赖 + spring-boot-maven-plugin + finalName）、`trade-service/pom.xml`、`pay-service/pom.xml`（补插件；cart 已有无需改）
 - Modify: `hm-gateway/src/main/resources/application.yaml:2`（端口 8080→15280）
-- Modify: `item-service/src/main/resources/application.yaml:2`（端口 8083→18083）
-- Modify: 6 个 `src/main/resources/bootstrap.yaml`（user/cart/item/trade/pay/gateway 的 Nacos 地址）
+- Modify: `user-service/src/main/resources/application.yaml`（移除硬编码 datasource 与 nacos 地址）+ Create `user-service/src/main/resources/bootstrap.yaml`（user 原本没有 bootstrap，是不走配置中心的异类，本次对齐）
+- Modify: 5 个既有 `src/main/resources/bootstrap.yaml`（cart/item/trade/pay/gateway 的 Nacos 地址）；item-service 实际端口 8081 空闲，无需改动
 
 **Interfaces:**
-- Produces: 6 个可执行 jar（最终文件名固定为 `hm-gateway.jar`、`user-service.jar`、`cart-service.jar`、`item-service.jar`、`trade-service.jar`、`pay-service.jar`，Task 3 部署依赖此命名）；网关端口 15280、item 端口 18083（Task 4 的 `item_service_url` 与 Task 3 验证依赖）。
+- Produces: 6 个可执行 jar（最终文件名固定为 `hm-gateway.jar`、`user-service.jar`、`cart-service.jar`、`item-service.jar`、`trade-service.jar`、`pay-service.jar`，Task 3 部署依赖此命名）；网关端口 15280、item 端口 8081（Task 4 的 `item_service_url` 与 Task 3 验证依赖）。
 
-- [ ] **Step 1: 安装便携版 Maven（清华镜像）+ 阿里云仓库加速**
+- [x] **Step 1: 安装便携版 Maven（清华镜像）+ 阿里云仓库加速**
 
-```powershell
-New-Item -ItemType Directory -Force D:\tools | Out-Null
-Invoke-WebRequest -Uri "https://mirrors.tuna.tsinghua.edu.cn/apache/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.zip" -OutFile D:\tools\maven.zip
-Expand-Archive D:\tools\maven.zip -DestinationPath D:\tools -Force
-```
+实际执行：镜像上 3.9.9 已下架，取 **3.9.16**（`D:\tools\apache-maven-3.9.16`）；`conf/settings.xml` 写入 aliyun central 镜像。JAVA_HOME 已是 `D:\development\JDK11`。
 
-然后编辑 `D:\tools\apache-maven-3.9.9\conf\settings.xml`，在 `<mirrors>` 内加入：
+- [x] **Step 2: 端口处理（按实际核实修正）**
 
-```xml
-<mirror>
-  <id>aliyun</id>
-  <mirrorOf>central</mirrorOf>
-  <url>https://maven.aliyun.com/repository/public</url>
-</mirror>
-```
+仅网关 `hm-gateway/application.yaml` 8080→**15280**（8080 被共享服务器占用）；item-service 实际配置即为 8081（空闲），无需改。
 
-- [ ] **Step 2: 修改网关与 item-service 端口**
+- [x] **Step 3: bootstrap.yaml 切换 Nacos 地址（含 user 特例）**
 
-`hm-gateway/src/main/resources/application.yaml` 第 2 行 `port: 8080` → `port: 15280`；
-`item-service/src/main/resources/application.yaml` 第 2 行 `port: 8083` → `port: 18083`。
+cart/item/trade/pay/gateway 五个既有 `bootstrap.yaml` 的 `server-addr: 192.168.58.128:8848` → `192.168.6.97:8848`；user-service 原本没有 bootstrap.yaml（datasource 硬编码旧虚拟机地址），新建 bootstrap.yaml（shared-jdbc/log/swagger）+ pom 补 nacos-config、bootstrap 依赖 + application.yaml 删硬编码块、加 `hm.db.database: hm-user`——与其他服务对齐。
 
-- [ ] **Step 3: 6 个 bootstrap.yaml 切换 Nacos 地址**
+- [x] **Step 4: pom 补 spring-boot-maven-plugin 与 finalName（按实际修正）**
 
-user/cart/item/trade/pay/gateway 六个模块的 `src/main/resources/bootstrap.yaml` 中 `server-addr: 192.168.58.128:8848` 全部改为 `server-addr: 192.168.6.97:8848`。
-
-- [ ] **Step 4: 4 个 pom 补 spring-boot-maven-plugin 与 finalName**
-
-`user-service/pom.xml`、`cart-service/pom.xml`、`trade-service/pom.xml`、`pay-service/pom.xml` 在 `</dependencies>` 之后追加（hm-gateway 与 item-service 已有 finalName，仅确认无需改）：
+`user-service/pom.xml`、`trade-service/pom.xml`、`pay-service/pom.xml` 在 `</dependencies>` 之后追加（**cart 实际已有，无需改**；hm-gateway 与 item-service 已有）：
 
 ```xml
     <build>
@@ -88,7 +73,7 @@ D:\tools\apache-maven-3.9.9\bin\mvn.cmd -pl hm-gateway,user-service,cart-service
 - [ ] **Step 6: 提交**
 
 ```powershell
-git add -A; git commit -m "build: 商城可执行化——端口避让(15280/18083)、Nacos切至新服务器、补spring-boot插件
+git add -A; git commit -m "build: 商城可执行化——端口避让(15280/item8081保持)、Nacos切至新服务器、补spring-boot插件
 
 Co-Authored-By: Claude Code <noreply@anthropic.com>"
 ```
@@ -308,8 +293,8 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 - Create: `deploy/mall/start-mall.sh`（在服务器执行）
 
 **Interfaces:**
-- Consumes: Task 1 的 6 个 jar 与端口（15280/18083）、Task 2 的中间件端口与密码。
-- Produces: 服务器上运行的全部商城服务；`http://192.168.6.97:18083/items/1`（Task 4 工具依赖）与 `http://192.168.6.97:15280/items/1`（网关冒烟）。
+- Consumes: Task 1 的 6 个 jar 与端口（15280/item8081保持）、Task 2 的中间件端口与密码。
+- Produces: 服务器上运行的全部商城服务；`http://192.168.6.97:8081/items/1`（Task 4 工具依赖）与 `http://192.168.6.97:15280/items/1`（网关冒烟）。
 
 - [ ] **Step 1: 编写并推送 Nacos 配置发布脚本**
 
@@ -420,7 +405,7 @@ python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/mall && chmod +x publ
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/mall && ./start-mall.sh'
 python C:\Users\97653\.ssh\sshx.py 'sleep 40; for s in user-service cart-service item-service trade-service pay-service gateway; do curl -s "http://127.0.0.1:8848/nacos/v1/ns/instance/list?serviceName=$s" | grep -o "\"healthy\":true" | head -1 | xargs echo "$s:"; done'
-python C:\Users\97653\.ssh\sshx.py 'curl -s http://127.0.0.1:18083/items/1 | head -c 200; echo; curl -s http://127.0.0.1:15280/items/1 | head -c 200'
+python C:\Users\97653\.ssh\sshx.py 'curl -s http://127.0.0.1:8081/items/1 | head -c 200; echo; curl -s http://127.0.0.1:15280/items/1 | head -c 200'
 ```
 
 预期：服务名查询返回 `healthy:true`（≥5 个即可接受，个别未注册时查对应 `~/txh_dev/agentdock/mall/*.log` 排错）；两条商品 JSON 含"小米 Redmi Buds6"。注意：Nacos 服务名里网关注册名是 `gateway`（其 `spring.application.name` 为 gateway）。
@@ -511,7 +496,7 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     model_name: str = "deepseek-chat"
-    item_service_url: str = "http://192.168.6.97:18083"
+    item_service_url: str = "http://192.168.6.97:8081"
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://192.168.6.97:13000"
