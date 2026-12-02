@@ -1,5 +1,8 @@
 -- AgentDock 阶段0 种子数据：12 条数码商品（价格单位：分）
+-- SET NAMES：docker-entrypoint 的 mysql 客户端默认 latin1，不声明会双重编码入库
+SET NAMES utf8mb4;
 USE `hm-item`;
+TRUNCATE TABLE `item`;
 INSERT INTO `item` (`name`, `price`, `stock`, `category`, `brand`, `spec`, `sold`, `comment_count`, `status`) VALUES
 ('小米 Redmi Buds6 悦耳版 蓝牙耳机', 19900, 500, '耳机', '小米', '白色 入耳式', 1200, 320, 1),
 ('华为 FreeBuds SE 2 蓝牙耳机',      15900, 300, '耳机', '华为', '冰霜银 半入耳', 980, 210, 1),

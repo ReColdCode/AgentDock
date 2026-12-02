@@ -1,0 +1,35 @@
+"""配置基座：环境变量/.env → 类型安全的 Settings（单例）。
+
+设计要点（见 docs/notes/03）：
+- deepseek_base_url 是配置而非代码——阶段1切 LiteLLM 时改一行配置，零代码改动；
+- 所有层从这里取配置，禁止散落 os.getenv。
+"""
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # 模型接入（阶段1：把 url 指向 LiteLLM 即完成切换）
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
+    model_name: str = "deepseek-chat"
+
+    # 业务后台（商城 item-service）
+    item_service_url: str = "http://192.168.6.97:8081"
+
+    # 可观测（Langfuse，可插拔——没 key 则 obs 层静默关闭）
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "http://192.168.6.97:13000"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+# 模块级单例：测试与业务代码可直接 import 使用
+settings = get_settings()

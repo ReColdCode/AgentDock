@@ -6,6 +6,7 @@
 target/
 node_modules/
 dist/
+.venv/
 
 # 日志
 logs/
