@@ -46,11 +46,11 @@ services:
     image: nacos/nacos-server:v2.2.3
     container_name: agentdock-nacos
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 1500m
     environment:
       MODE: standalone
-      JVM_XMS: 256m
-      JVM_XMX: 512m
+      JVM_XMS: 384m
+      JVM_XMX: 768m
       TZ: Asia/Shanghai
     ports:
       - "8848:8848"
