@@ -1,5 +1,12 @@
-"""api 层单测：FakeAgent 注入假消息流（messages 模式形状），验证 SSE 三事件协议。"""
+"""api 层单测：FakeAgent 注入假消息流（messages 模式形状），验证 SSE 协议。"""
+import pytest
+import pytest_asyncio
 from fastapi.testclient import TestClient
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _db(file_db):
+    yield
 
 
 class _Msg:

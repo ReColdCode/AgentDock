@@ -16,10 +16,10 @@ _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker | None = None
 
 
-def _set_engine(url: str) -> AsyncEngine:
-    """测试注入专用；生产路径走 get_engine()。"""
+def _set_engine(url: str, **engine_kwargs) -> AsyncEngine:
+    """测试注入专用（可传 poolclass 等）；生产路径走 get_engine()。"""
     global _engine, _session_factory
-    _engine = create_async_engine(url, echo=False)
+    _engine = create_async_engine(url, echo=False, **engine_kwargs)
     _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
     return _engine
 
