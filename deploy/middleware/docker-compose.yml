@@ -60,6 +60,8 @@ services:
       - "9848:9848"
     volumes:
       - agentdock-nacos-logs:/home/nacos/logs
+      # 数据卷：内嵌 Derby 存储在此，不挂卷则容器重建即丢全部配置与注册数据
+      - agentdock-nacos-data:/home/nacos/data
 
   seata:
     image: seataio/seata-server:1.6.1
@@ -85,3 +87,4 @@ volumes:
   agentdock-redis-data: {}
   agentdock-rabbit-data: {}
   agentdock-nacos-logs: {}
+  agentdock-nacos-data: {}
