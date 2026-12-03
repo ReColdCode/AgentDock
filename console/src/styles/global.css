@@ -9,6 +9,7 @@
 }
 * { box-sizing: border-box; margin: 0; }
 html, body, #root { height: 100%; }
+#root { display: flex; width: 100%; }  /* React 挂载层接管原型中 body 的 flex 容器角色 */
 body {
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
   background: var(--bg); color: var(--fg); font-size: 14px; line-height: 1.6;
