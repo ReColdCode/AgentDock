@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     mall_agent_username: str = "jack"
     mall_agent_password: str = ""
 
+    # 平台库（P1 决策①：会话唯一真相源。形如
+    # mysql+aiomysql://agentdock_app:<pwd>@192.168.6.97:13306/agentdock，
+    # 密码只进 .env 的 PLATFORM_DB_URL，留空则 fail-closed）
+    db_url: str = ""
+
     # 注册包目录（Agent Hub：文件即真相，相对 platform 运行目录）
     agents_dir: str = "agents"
 
