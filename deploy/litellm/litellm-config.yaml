@@ -1,0 +1,17 @@
+# LiteLLM 网关模型路由配置
+# GLM 走 OpenAI 兼容端点（同一把 key 两种端点都认：anthropic 与 paas/v4）
+model_list:
+  - model_name: glm-4.7
+    litellm_params:
+      model: openai/glm-4.7
+      api_base: https://open.bigmodel.cn/api/paas/v4
+      api_key: os.environ/GLM_API_KEY
+
+litellm_settings:
+  drop_params: true          # 客户端多传的参数丢弃而不是报错（跨供应商兼容）
+  num_retries: 2
+  request_timeout: 120
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY   # 平台侧唯一凭据，供应商 key 全部锁在网关后
+  database_url: os.environ/LITELLM_DATABASE_URL

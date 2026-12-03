@@ -1,0 +1,45 @@
+# LiteLLM 统一 LLM 网关（AgentDock 流量层核心）
+# 镜像来自 ghcr.io（国内服务器拉不动，走本地拉取+save/load 中转，见 bootstrap）
+name: agentdock-litellm
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm-database:main-stable
+    container_name: agentdock-litellm
+    restart: unless-stopped
+    mem_limit: 1g
+    command: ["--config", "/etc/litellm/config.yaml", "--port", "14000"]
+    ports:
+      - "14000:14000"
+    volumes:
+      - ./litellm-config.yaml:/etc/litellm/config.yaml:ro
+    environment:
+      GLM_API_KEY: ${GLM_API_KEY}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      # 复用服务器上已有的 postgres:17 镜像（Langfuse 部署时拉过）
+      LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
+      STORE_MODEL_IN_DB: "True"
+      TZ: Asia/Shanghai
+    depends_on:
+      litellm-db:
+        condition: service_healthy
+
+  litellm-db:
+    image: postgres:17
+    container_name: agentdock-litellm-db
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD}
+      POSTGRES_DB: litellm
+    volumes:
+      - agentdock-litellm-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  agentdock-litellm-db-data: {}
