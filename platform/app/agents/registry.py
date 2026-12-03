@@ -10,6 +10,7 @@ import shutil
 import time
 from pathlib import Path
 from typing import Any, Callable
+from uuid import uuid4
 
 import yaml
 
@@ -72,6 +73,18 @@ class Registry:
     def list_names(self) -> list[str]:
         return list(self._specs)
 
+    def list_versions(self, name: str) -> list[dict]:
+        """版本历史：.versions/<name>/ 下的备份文件，按保存时间倒序。"""
+        if name not in self._specs:
+            raise RegistryError(f"Agent 不存在: {name}")
+        vdir = self.versions_dir / name
+        if not vdir.is_dir():
+            return []
+        out = []
+        for f in vdir.glob("*.yaml"):
+            out.append({"file": f.name, "saved_at": f.stat().st_mtime})
+        return sorted(out, key=lambda v: v["saved_at"], reverse=True)
+
     def list_meta(self) -> list[dict]:
         return [
             {"name": s["name"], "description": s.get("description", ""),
@@ -129,7 +142,8 @@ class Registry:
             vdir = self.versions_dir / name
             vdir.mkdir(parents=True, exist_ok=True)
             stamp = time.strftime("%Y%m%d-%H%M%S")
-            shutil.copy2(target, vdir / f"{name}-{stamp}.yaml")
+            uniq = uuid4().hex[:6]  # 秒内多次更新不互相覆盖（测试抓出的真实bug）
+            shutil.copy2(target, vdir / f"{name}-{stamp}-{uniq}.yaml")
         target.write_text(
             yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
 

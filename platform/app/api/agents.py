@@ -29,6 +29,14 @@ def get_agent_detail(name: str) -> dict[str, Any]:
         raise _err(e)
 
 
+@router.get("/api/agents/{name}/versions")
+def list_agent_versions(name: str) -> list[dict]:
+    try:
+        return get_registry().list_versions(name)
+    except RegistryError as e:
+        raise _err(e)
+
+
 @router.post("/api/agents")
 def create_agent_spec(spec: dict[str, Any]) -> dict:
     try:
