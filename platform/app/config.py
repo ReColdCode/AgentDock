@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     # 业务后台（商城 item-service）
     item_service_url: str = "http://192.168.6.97:8081"
 
+    # 商城网关（Task5 起业务工具统一入口：Agent 作为真实客户端过 JWT 鉴权；
+    # 业务流量走 hm-gateway、模型流量走 LiteLLM——双网关对称，流量治理才有抓手）
+    mall_gateway_url: str = "http://192.168.6.97:15280"
+    # Agent 服务账号（种子用户，见 mysql-init/04-ops-seed.sql；密码只进 .env，留空则 fail-closed）
+    mall_agent_username: str = "jack"
+    mall_agent_password: str = ""
+
     # 注册包目录（Agent Hub：文件即真相，相对 platform 运行目录）
     agents_dir: str = "agents"
 

@@ -5,9 +5,15 @@
 from typing import Any
 
 from app.tools.items import search_items
+from app.tools.cart import list_cart
+from app.tools.trade import get_order, create_order
+from app.tools.stats import sales_stats
 
 # risk: ro=只读 / wr=写（写工具是未来审批与幂等治理的挂点）
 TOOL_CATALOG: dict[str, dict[str, Any]] = {
-    "item.search": {"tool": search_items, "risk": "ro", "domain": "商品域"},
-    # 阶段1 Task5 将登记: item.get / cart.list / order.get / order.create ...
+    "item.search":   {"tool": search_items, "risk": "ro", "domain": "商品域"},
+    "cart.list":     {"tool": list_cart,    "risk": "ro", "domain": "购物车域"},
+    "order.get":     {"tool": get_order,    "risk": "ro", "domain": "交易域"},
+    "order.create":  {"tool": create_order, "risk": "wr", "domain": "交易域"},
+    "stats.sales":   {"tool": sales_stats,  "risk": "ro", "domain": "运营域"},
 }

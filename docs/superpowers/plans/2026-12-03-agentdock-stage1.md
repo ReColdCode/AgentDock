@@ -66,7 +66,7 @@
 
 console/ 工程（Vite+React+TS），按 v3 原型五个视图，调 platform 的 /api/agents 与 /api/chat。依赖 Task 2 的 API 形态定型。
 
-### Task 5: 运营助手 + 业务表补齐
+### Task 5: 运营助手 + 业务表补齐 ✅（2026-12-03 完成，含计划外修复：SSE 翻译层 bug——create_agent 模型节点非流式导致 on_chat_model_stream 从不触发，改 stream_mode="messages"；复盘见 docs/notes/07）
 
 - MySQL 补表：user/address/cart/order/order_detail/order_logistics/pay_order（按 PO 翻译）+ 种子用户
 - 新工具：cart.list/order.get/order.create（写+确认）/stats.sales（运营端统计可先用 /items/page 聚合模拟）
