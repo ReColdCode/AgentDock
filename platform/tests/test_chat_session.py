@@ -133,6 +133,31 @@ async def test_same_session_serialized(monkeypatch, file_db):
         "两轮完整落库且时间线严格不交错（串行语义的直接证据）"
 
 
+@pytest.mark.asyncio
+async def test_partial_persisted_on_disconnect(monkeypatch, file_db):
+    """客户端中途断开：已累积的半截回答也必须落库（半截优于丢失）。"""
+    fake = FakeAgent(delay=0.05)
+    monkeypatch.setattr("app.api.chat.build_agent", lambda name=None: fake)
+    monkeypatch.setattr("app.api.chat.get_callbacks", lambda: None)
+
+    from app import sessions as store
+    from app.api.chat import _sse
+    row = await store.create_session("mall-user", "断开测试")
+
+    gen = _sse("断开测试问题", "mall-user", row.id)
+    it = gen.__aiter__()
+    await it.__anext__()          # session 事件
+    await it.__anext__()          # tool 事件
+    await it.__anext__()          # 第一个 delta（已有半截文本再断开）
+    await gen.aclose()            # 客户端断开 → 生成器被关闭
+
+    hist = await store.load_history(row.id)
+    roles = [r for r, _ in hist]
+    assert roles == ["user", "assistant"], "半截回答也要落库"
+    tool_rows = [m for m in await store.list_messages(row.id) if m["role"] == "tool"]
+    assert len(tool_rows) == 1, "断开前已发生的工具调用明细必须保留"
+
+
 def test_unknown_session_404(monkeypatch):
     client = _setup(monkeypatch, FakeAgent())
     with client.stream("POST", "/api/chat",

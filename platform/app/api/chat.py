@@ -111,11 +111,14 @@ async def _sse(message: str, agent_name: str, sid: str):
                     yield f"data: {json.dumps({'delta': text}, ensure_ascii=False)}\n\n"
             yield 'data: {"done": true}\n\n'
         finally:
-            # 中断（GeneratorExit/异常）也落库：半截回答优于丢回答。
-            # 落库失败不掩盖原异常——真实平台此处应接告警（P5 可观测挂点）。
+            # 中断（GeneratorExit/硬取消）也落库：半截回答优于丢回答。
+            # shield+ensure_future：客户端断开时 starlette 取消整个任务，
+            # 裸 await 会跟着被取消杀死——先挂任务到循环再等，数据任务跑得完。
+            text = "".join(text_acc)
+            rows = tool_rows + ([MessageRow(session_id=sid, role="assistant",
+                                            content=text)] if text else [])
             try:
-                rows = tool_rows + [MessageRow(session_id=sid, role="assistant",
-                                               content="".join(text_acc))]
-                await store.append_messages(sid, rows)
+                await asyncio.shield(asyncio.ensure_future(
+                    store.append_messages(sid, rows)))
             except Exception:
-                pass
+                pass  # 落库失败不掩盖原异常；真实平台此处应告警（P5 可观测挂点）
