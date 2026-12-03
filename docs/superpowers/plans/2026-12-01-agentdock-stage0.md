@@ -1,8 +1,8 @@
 # AgentDock 阶段 0（最小闭环）实施计划
 
-> **执行进度**：Task 1~3 已完成并通过验收（2026-12-02）——6 服务 + 网关在服务器健康运行，商品接口经网关可达。Task 4 待开始。
+> **执行进度**：**阶段 0 全部完成（2026-12-03）**——Task 1~7 验收通过，证据见 docs/notes/05-阶段0验收与基线.md。
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 商城微服务在服务器跑通，裸 Agent（FastAPI + LangGraph）通过 1 个查商品工具调商城真实数据，Langfuse 自托管可见全链路 trace——浏览器问→Agent 查商品→流式回答。
 
@@ -64,7 +64,7 @@ cart/item/trade/pay/gateway 五个既有 `bootstrap.yaml` 的 `server-addr: 192.
     </build>
 ```
 
-- [ ] **Step 5: 构建验证**
+- [x] **Step 5: 构建验证**
 
 ```powershell
 D:\tools\apache-maven-3.9.9\bin\mvn.cmd -pl hm-gateway,user-service,cart-service,item-service,trade-service,pay-service -am -DskipTests package
@@ -72,7 +72,7 @@ D:\tools\apache-maven-3.9.9\bin\mvn.cmd -pl hm-gateway,user-service,cart-service
 
 预期：BUILD SUCCESS，六个模块 target/ 下各生成上表命名 jar。若失败，依据报错修复（常见：lombok 与 JDK11 兼容已由父 pom 固定，无需处理）。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add -A; git commit -m "build: 商城可执行化——端口避让(15280/item8081保持)、Nacos切至新服务器、补spring-boot插件
@@ -92,7 +92,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: 服务器 `~/txh_dev/agentdock/middleware/` 下运行的 5 个容器；`hm-item` 库含 `item` 表与种子数据（Task 3 冒烟、Task 4 工具数据源依赖）；MySQL root 密码 `<MYSQL_PASSWORD>`（Task 3 的 shared-jdbc 配置依赖）。
 
-- [ ] **Step 1: 编写 docker-compose.yml**
+- [x] **Step 1: 编写 docker-compose.yml**
 
 ```yaml
 name: agentdock-mw
@@ -158,7 +158,7 @@ volumes:
   agentdock-nacos-logs: {}
 ```
 
-- [ ] **Step 2: 编写 01-schema.sql（5 库 + item 表 + 各库 undo_log）**
+- [x] **Step 2: 编写 01-schema.sql（5 库 + item 表 + 各库 undo_log）**
 
 ```sql
 CREATE DATABASE IF NOT EXISTS `hm-item`  DEFAULT CHARACTER SET utf8mb4;
@@ -238,7 +238,7 @@ CREATE TABLE `undo_log` (
 
 （阶段 0 仅 item 表必需；user/address/cart/order 等表推迟到阶段 1 下单链路时按需补建。）
 
-- [ ] **Step 3: 编写 02-seed.sql（12 条数码商品种子数据）**
+- [x] **Step 3: 编写 02-seed.sql（12 条数码商品种子数据）**
 
 ```sql
 USE `hm-item`;
@@ -257,7 +257,7 @@ INSERT INTO `item` (`name`,`price`,`stock`,`category`,`brand`,`spec`,`sold`,`com
 ('小米 20000mAh 充电宝 50W',        19900, 800, '充电宝', '小米', '黑白双色', 2300, 470, 1);
 ```
 
-- [ ] **Step 4: 推送并启动（服务器目录内）**
+- [x] **Step 4: 推送并启动（服务器目录内）**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'mkdir -p ~/txh_dev/agentdock/middleware/mysql-init'
@@ -269,7 +269,7 @@ python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/middleware && docker 
 
 预期：5 个容器创建。镜像拉取走服务器已配置的镜像加速。MySQL 首次初始化会自动执行 init 脚本（约 30~60 秒）。
 
-- [ ] **Step 5: 验证**
+- [x] **Step 5: 验证**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'docker ps --filter name=agentdock --format "{{.Names}}: {{.Status}}"'
@@ -278,7 +278,7 @@ python C:\Users\97653\.ssh\sshx.py 'sleep 30; docker exec agentdock-mysql mysql 
 
 预期：5 容器 Up；items=12；nacos:200。（注意 PowerShell 下命令内反引号需照原样传递，若转义报错把 SQL 查询改为 `SELECT COUNT(*) FROM hm-item.item` 去掉反引号。）
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add deploy/; git commit -m "deploy: 中间件编排(MySQL/Redis/MQ/Nacos/Seata)与hm-item初始化数据
@@ -298,7 +298,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 - Consumes: Task 1 的 6 个 jar 与端口（15280/item8081保持）、Task 2 的中间件端口与密码。
 - Produces: 服务器上运行的全部商城服务；`http://192.168.6.97:8081/items/1`（Task 4 工具依赖）与 `http://192.168.6.97:15280/items/1`（网关冒烟）。
 
-- [ ] **Step 1: 编写并推送 Nacos 配置发布脚本**
+- [x] **Step 1: 编写并推送 Nacos 配置发布脚本**
 
 `deploy/mall/publish-nacos-configs.sh`：
 
@@ -352,7 +352,7 @@ pub shared-swagger.yaml 'hm:
     enabled: false'
 ```
 
-- [ ] **Step 2: 编写并推送启动脚本**
+- [x] **Step 2: 编写并推送启动脚本**
 
 `deploy/mall/start-mall.sh`（自动探测宿主机 java，无则逐个用 docker 跑）：
 
@@ -385,7 +385,7 @@ fi
 
 （docker 分支用 `--network host` 直用宿主端口，避免端口映射冲突；仅当宿主无 java 时使用。）
 
-- [ ] **Step 3: 推送 jar 与脚本，发布配置**
+- [x] **Step 3: 推送 jar 与脚本，发布配置**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'mkdir -p ~/txh_dev/agentdock/mall'
@@ -402,7 +402,7 @@ python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/mall && chmod +x publ
 
 预期：5 行发布结果均为 `true`。
 
-- [ ] **Step 4: 启动并验证注册与接口**
+- [x] **Step 4: 启动并验证注册与接口**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'cd ~/txh_dev/agentdock/mall && ./start-mall.sh'
@@ -412,7 +412,7 @@ python C:\Users\97653\.ssh\sshx.py 'curl -s http://127.0.0.1:8081/items/1 | head
 
 预期：服务名查询返回 `healthy:true`（≥5 个即可接受，个别未注册时查对应 `~/txh_dev/agentdock/mall/*.log` 排错）；两条商品 JSON 含"小米 Redmi Buds6"。注意：Nacos 服务名里网关注册名是 `gateway`（其 `spring.application.name` 为 gateway）。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add deploy/; git commit -m "deploy: Nacos共享配置发布与商城启动脚本
@@ -431,7 +431,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `app.config.settings`（字段见代码，Task 5 依赖 `deepseek_api_key/model_name/langfuse_*`）；工具 `search_items`（Task 5 装配进 Agent）。
 
-- [ ] **Step 1: 建 venv 与依赖**
+- [x] **Step 1: 建 venv 与依赖**
 
 ```powershell
 cd D:\projectsCode\hmall\platform
@@ -441,7 +441,7 @@ pip install fastapi "uvicorn[standard]" "langchain>=1.0,<2.0" "openai>=1.50" htt
 pip freeze > requirements.txt
 ```
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `platform/tests/test_search_items.py`：
 
@@ -478,7 +478,7 @@ async def test_empty_keyword_returns_all():
     assert len(data) == 2
 ```
 
-- [ ] **Step 3: 跑测试确认失败**
+- [x] **Step 3: 跑测试确认失败**
 
 ```powershell
 python -m pytest tests/test_search_items.py -v
@@ -486,7 +486,7 @@ python -m pytest tests/test_search_items.py -v
 
 预期：FAIL（ModuleNotFoundError: app）。
 
-- [ ] **Step 4: 最小实现**
+- [x] **Step 4: 最小实现**
 
 `platform/app/config.py`：
 
@@ -533,7 +533,7 @@ async def search_items(keyword: str, max_results: int = 5) -> str:
          for x in hits], ensure_ascii=False)
 ```
 
-- [ ] **Step 5: 跑测试通过 + 联网冒烟**
+- [x] **Step 5: 跑测试通过 + 联网冒烟**
 
 ```powershell
 python -m pytest tests/test_search_items.py -v
@@ -542,7 +542,7 @@ python -c "import asyncio; from app.tools.items import search_items; print(async
 
 预期：2 PASS；冒烟输出 4 条耳机商品 JSON（真实调服务器 item-service）。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add platform/; git commit -m "feat(platform): 商品搜索工具 search_items（TDD）
@@ -562,7 +562,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 - Consumes: Task 4 的 `search_items`、`settings`。
 - Produces: `POST /api/chat`（SSE，事件 `{"delta": "..."}` / `{"tool": "search_items", "args": {...}}` / `{"done": true}`）；`GET /` 演示页；`build_agent()` 工厂。
 
-- [ ] **Step 1: 写失败测试（SSE 端点，假 Agent 流）**
+- [x] **Step 1: 写失败测试（SSE 端点，假 Agent 流）**
 
 `platform/tests/test_chat_api.py`：
 
@@ -592,7 +592,7 @@ def test_chat_sse_stream(monkeypatch):
     assert '"done": true' in body
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 ```powershell
 python -m pytest tests/test_chat_api.py -v
@@ -600,7 +600,7 @@ python -m pytest tests/test_chat_api.py -v
 
 预期：FAIL（ModuleNotFoundError: app.main）。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `platform/app/agent/graph.py`：
 
@@ -764,7 +764,7 @@ DEEPSEEK_API_KEY=sk-xxxx
 
 并复制为 `platform/.env` 填入真实 DeepSeek key（.env 已被 gitignore）。
 
-- [ ] **Step 4: 跑测试通过**
+- [x] **Step 4: 跑测试通过**
 
 ```powershell
 python -m pytest tests/ -v
@@ -772,7 +772,7 @@ python -m pytest tests/ -v
 
 预期：test_search_items 2 项 + test_chat_api 1 项全 PASS。
 
-- [ ] **Step 5: 手工冒烟（真实 LLM）**
+- [x] **Step 5: 手工冒烟（真实 LLM）**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -787,7 +787,7 @@ curl.exe -N -X POST http://localhost:15000/api/chat -H "content-type: applicatio
 
 预期：SSE 流式输出，含 `{"tool": "search_items", ...}` 与分块的中文回答（引用种子数据里的耳机与价格，元为单位）。浏览器打开 `http://localhost:15000/` 完整体验。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add platform/; git commit -m "feat(platform): LangGraph导购Agent + SSE流式接口 + 演示页
@@ -805,7 +805,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `http://192.168.6.97:13000` 的 Langfuse Web；platform/.env 中的 `LANGFUSE_PUBLIC_KEY/SECRET_KEY` 生效（Task 5 的 `get_callbacks` 自动启用）。
 
-- [ ] **Step 1: 在服务器获取官方 compose 并适配**
+- [x] **Step 1: 在服务器获取官方 compose 并适配**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'mkdir -p ~/txh_dev/agentdock/langfuse && cd ~/txh_dev/agentdock/langfuse && (curl -fsSL https://raw.githubusercontent.com/langfuse/langfuse/main/docker-compose.yml -o docker-compose.yml || curl -fsSL https://cdn.jsdelivr.net/gh/langfuse/langfuse/docker-compose.yml -o docker-compose.yml) && sed -i "s/3000:3000/13000:3000/" docker-compose.yml && docker compose -p agentdock-langfuse up -d 2>&1 | tail -6'
@@ -813,7 +813,7 @@ python C:\Users\97653\.ssh\sshx.py 'mkdir -p ~/txh_dev/agentdock/langfuse && cd 
 
 说明：两个 URL 前者为官方源、后者为国内可达镜像，任一成功即可；仅改 Web 端口映射为 13000，其余（内置 postgres/clickhouse/minio/redis/worker 及开发默认密钥）保持官方原样——**该部署仅限实验环境**。
 
-- [ ] **Step 2: 健康验证**
+- [x] **Step 2: 健康验证**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'sleep 45; docker compose -f ~/txh_dev/agentdock/langfuse/docker-compose.yml -p agentdock-langfuse ps --format "{{.Name}}: {{.Status}}"; curl -s -o /dev/null -w "langfuse:%{http_code}\n" http://127.0.0.1:13000/api/public/health'
@@ -821,11 +821,11 @@ python C:\Users\97653\.ssh\sshx.py 'sleep 45; docker compose -f ~/txh_dev/agentd
 
 预期：全部容器 Up/healthy，`langfuse:200`。
 
-- [ ] **Step 3: 初始化组织/项目/密钥（人工步骤）**
+- [x] **Step 3: 初始化组织/项目/密钥（人工步骤）**
 
 浏览器打开 `http://192.168.6.97:13000`：注册管理员账号 → 建组织 `agentdock` → 建项目 `mall` → 在项目 Settings → API Keys 复制 `pk-lf-...` 与 `sk-lf-...`。写入本地 `platform/.env`（替换 .example 中对应两行并去掉注释）。
 
-- [ ] **Step 4: 验证 trace 落库**
+- [x] **Step 4: 验证 trace 落库**
 
 ```powershell
 # 重启 uvicorn 后再发一条消息
@@ -834,7 +834,7 @@ curl.exe -N -X POST http://localhost:15000/api/chat -H "content-type: applicatio
 
 浏览器刷新 Langfuse → Traces 列表出现新 trace：展开可见 `search_items` 工具调用 span、LLM 调用的 token 用量与耗时。
 
-- [ ] **Step 5: 沉淀部署记录并提交**
+- [x] **Step 5: 沉淀部署记录并提交**
 
 `deploy/langfuse/DEPLOY.md` 内容包含上述获取/适配/启动/验证命令与"密钥仅存 platform/.env"的提示。提交：
 
@@ -854,7 +854,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 **Interfaces:**
 - Consumes: Task 1~6 全部产出。
 
-- [ ] **Step 1: 验收清单逐项执行**
+- [x] **Step 1: 验收清单逐项执行**
 
 1. `python C:\Users\97653\.ssh\sshx.py 'docker ps --filter name=agentdock --format "{{.Names}}: {{.Status}}"'` → 中间件 5 容器 + Langfuse 栈全 Up；
 2. Nacos 控制台（`http://192.168.6.97:8848/nacos`，默认 nacos/nacos）服务列表可见 6 个商城服务实例 healthy；
@@ -862,7 +862,7 @@ Co-Authored-By: Claude Code <noreply@anthropic.com>"
 4. 本机浏览器 `http://localhost:15000/` 提问"300 以内的蓝牙耳机推荐一个"→ 页面显示 🔧 工具调用事件 + 流式回答，价格换算为元且与种子数据一致；
 5. Langfuse `http://192.168.6.97:13000` 出现对应 trace（含工具 span 与 token 统计）。
 
-- [ ] **Step 2: 资源占用记录（为阶段 2 压测留基线）**
+- [x] **Step 2: 资源占用记录（为阶段 2 压测留基线）**
 
 ```powershell
 python C:\Users\97653\.ssh\sshx.py 'docker stats --no-stream --filter name=agentdock --format "{{.Name}}: {{.MemUsage}}"'
@@ -870,7 +870,7 @@ python C:\Users\97653\.ssh\sshx.py 'docker stats --no-stream --filter name=agent
 
 把输出记入 `docs/superpowers/specs/2026-12-01-agentdock-design.md` 阶段 0 行后（或本计划 Task 7 下方注释）。
 
-- [ ] **Step 3: 提交收尾**
+- [x] **Step 3: 提交收尾**
 
 ```powershell
 git add -A; git commit -m "docs: 阶段0验收通过，记录资源基线
