@@ -96,6 +96,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .sess-item b { font-size: 13px; font-weight: 600; display: block; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; }
 .sess-item small { font-size: 12px; color: var(--faint); }
+.srow-acts { display: none; gap: 2px; flex: none; }
+.sess-item:hover .srow-acts { display: inline-flex; }
+.srow-acts button { border: 0; background: transparent; color: var(--faint);
+  padding: 3px 5px; border-radius: 5px; font-size: 12px; }
+.srow-acts button:hover { background: var(--line2); color: var(--fg); }
 .chat-pane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
   display: flex; flex-direction: column; overflow: hidden; }
 .agentbar { padding: 13px 18px; border-bottom: 1px solid var(--line);

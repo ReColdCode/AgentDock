@@ -45,12 +45,23 @@ export const getVersions = (name: string) =>
 export const getTools = () => fetch('/api/tools').then(r => j<ToolMeta[]>(r))
 export const getStatus = () => fetch('/api/platform/status').then(r => j<PlatformStatus>(r))
 
-/** SSE 对话：yield {delta | tool | done}。 */
-export async function* chatSSE(agent: string, message: string): AsyncGenerator<{ delta?: string; tool?: string; done?: boolean }> {
+export interface SessionMeta { id: string; agent: string; title: string; created_at: string | null; updated_at: string | null }
+export interface SessionMessage { role: 'user' | 'assistant' | 'tool'; content: string; tool_name?: string | null; tool_args?: Record<string, unknown> | null; created_at: string | null }
+export interface SessionDetail extends SessionMeta { messages: SessionMessage[] }
+
+export const getSessions = (agent?: string) =>
+  fetch(`/api/sessions${agent ? `?agent=${encodeURIComponent(agent)}` : ''}`).then(r => j<{ items: SessionMeta[]; total: number }>(r))
+export const getSession = (id: string) => fetch(`/api/sessions/${id}`).then(r => j<SessionDetail>(r))
+export const renameSession = (id: string, title: string) =>
+  fetch(`/api/sessions/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) })
+export const deleteSession = (id: string) => fetch(`/api/sessions/${id}`, { method: 'DELETE' })
+
+/** SSE 对话：yield {session | delta | tool | done}。首事件 session 携带服务端会话 id。 */
+export async function* chatSSE(agent: string, message: string, sessionId?: string): AsyncGenerator<{ session?: string; agent?: string; delta?: string; tool?: string; args?: Record<string, unknown>; done?: boolean }> {
   const resp = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ agent, message }),
+    body: JSON.stringify({ agent, message, session_id: sessionId ?? null }),
   })
   if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`)
   const reader = resp.body.getReader()
