@@ -82,6 +82,18 @@ async def append_messages(sid: str, rows: list[MessageRow]) -> None:
         await s.commit()
 
 
+async def list_messages(sid: str) -> list[dict]:
+    """会话全部消息（含 tool 明细，按时间线）——详情页/评测数据源。"""
+    async with _db_session() as s:
+        rows = (await s.execute(
+            select(MessageRow).where(MessageRow.session_id == sid)
+            .order_by(MessageRow.id))).scalars().all()
+    return [{"role": r.role, "content": r.content, "tool_name": r.tool_name,
+             "tool_args": r.tool_args,
+             "created_at": r.created_at.isoformat() if r.created_at else None}
+            for r in rows]
+
+
 async def load_history(sid: str, limit: int = 20) -> list[tuple[str, str]]:
     """只回放 user/assistant 文本对，最近 limit 条（上下文预算，P3 再调）。
 
