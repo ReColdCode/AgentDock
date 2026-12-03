@@ -30,7 +30,7 @@ def test_chat_sse_protocol(monkeypatch):
     from app.api import chat as chatmod
 
     fake = FakeAgent()
-    monkeypatch.setattr(chatmod, "build_agent", lambda: fake)
+    monkeypatch.setattr(chatmod, "build_agent", lambda name=None: fake)
     monkeypatch.setattr(chatmod, "get_callbacks", lambda: None)
 
     client = TestClient(app)

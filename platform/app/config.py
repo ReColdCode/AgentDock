@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # 业务后台（商城 item-service）
     item_service_url: str = "http://192.168.6.97:8081"
 
+    # 注册包目录（Agent Hub：文件即真相，相对 platform 运行目录）
+    agents_dir: str = "agents"
+
     # 可观测（Langfuse，可插拔——没 key 则 obs 层静默关闭）
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
